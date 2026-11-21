@@ -19,6 +19,9 @@
          on devices that lack these capabilities. -->
     <uses-feature android:name="android.hardware.camera2.raw" android:required="false" />
     <uses-feature android:name="android.hardware.camera2.full" android:required="false" />
+    <!-- Keep the portrait UI preference without filtering out devices whose
+         displays do not report portrait capability (for example desktop/XR). -->
+    <uses-feature android:name="android.hardware.screen.portrait" android:required="false" />
 
     <application
         android:allowBackup="true"
