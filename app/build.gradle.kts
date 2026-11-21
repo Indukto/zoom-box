@@ -12,7 +12,7 @@ android {
     applicationId = "eu.indukto.zoombox"
     minSdk = 29
     targetSdk = 36
-    versionCode = 8
+    versionCode = 9
     versionName = "1.3.7"
   }
 
