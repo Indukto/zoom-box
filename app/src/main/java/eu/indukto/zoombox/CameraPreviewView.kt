@@ -36,24 +36,28 @@ import androidx.camera.view.PreviewView
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -62,6 +66,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import eu.indukto.zoombox.color.CubeLut
 import eu.indukto.zoombox.color.LOOK_CROSSFADE_DURATION_MS
@@ -279,11 +284,52 @@ fun CameraPreviewView(
             scaleType = PreviewView.ScaleType.FILL_CENTER
         }
     }
-    val activePreviewView = if (useFilteredPreview) lutPreviewView else normalPreviewView
+    // ── GL view prewarm ──
+    // A look switch only changes which view the camera feeds, never which use
+    // cases are bound, so it hands the live Preview a different
+    // SurfaceProvider instead of reopening the camera. CameraX still rebuilds
+    // its capture session around the new surface and delivers nothing until
+    // that finishes, so the GL chain itself — EGL context plus the large
+    // grading shader — must not be built in that same window, or the gap grows
+    // into a visible black screen.
+    //
+    // The GL view is therefore mounted just after the first edge-to-edge
+    // layout pass — attaching it DURING that pass resized its TextureView
+    // buffer under the EGL window surface, the BLAST size mismatch this route
+    // split exists to avoid — and initializes behind the live stock preview,
+    // where that cost is invisible. The first session deliberately stays on
+    // the stock CameraX surface: opening the camera on GL before it has ever
+    // streamed left the launch viewfinder black, so the swap happens on the
+    // first graded look instead (covered by the still frame below).
+    var glMounted by remember { mutableStateOf(false) }
+    LaunchedEffect(lutPreviewView) {
+        if (!glMounted) {
+            delay(GL_MOUNT_DELAY_MS)
+            glMounted = true
+        }
+    }
     val activeSurfaceProvider = if (useFilteredPreview) {
         lutPreviewView.surfaceProvider
     } else {
         normalPreviewView.surfaceProvider
+    }
+
+    // Last frame of the route being left, shown over the viewfinder until the
+    // route being entered presents a frame of its own: the session rebuild
+    // leaves the incoming surface blank, and a frozen scene reads far better
+    // than a black screen.
+    var routeCover by remember { mutableStateOf<ImageBitmap?>(null) }
+    DisposableEffect(lutPreviewView) {
+        lutPreviewView.onFirstFrame = { routeCover = null }
+        onDispose { lutPreviewView.onFirstFrame = null }
+    }
+    // Safety net: the first-frame callback is best-effort (a context loss right
+    // after the swap would skip it), so the still frame can never stay up.
+    LaunchedEffect(routeCover) {
+        if (routeCover != null) {
+            delay(GL_COVER_TIMEOUT_MS)
+            routeCover = null
+        }
     }
 
     val imageCapture = remember {
@@ -296,6 +342,11 @@ fun CameraPreviewView(
 
     var camera by remember { mutableStateOf<Camera?>(null) }
     var activeImageCapture by remember { mutableStateOf(imageCapture) }
+    // Which preview route (GL vs stock CameraX) the LIVE session is actually
+    // feeding. null until the first bind. The route-swap effect below compares
+    // it against `useFilteredPreview` so a look switch updates the surface
+    // provider instead of re-opening the camera.
+    var boundRouteFiltered by remember { mutableStateOf<Boolean?>(null) }
 
     // Cache the lens catalog across recompositions. LensCatalog.enumerate()
     // blocks while reading Camera2 characteristics for every camera on the
@@ -441,13 +492,18 @@ fun CameraPreviewView(
     // previewPaused releases the session while a fullscreen opaque overlay
     // (settings, photo viewer) covers the viewfinder and re-binds through
     // this same path when the overlay closes.
+    //
+    // `useFilteredPreview` is deliberately NOT a key: the look route only
+    // changes which view camera frames are delivered to, and re-opening the
+    // camera for it (unbindAll + MTK retry delays) blanked the viewfinder on
+    // every pass-through ↔ graded switch. The route-swap effect below hands
+    // the live Preview a new SurfaceProvider instead.
     LaunchedEffect(
         selectedLensRole,
         isFrontCamera,
         activeExtension,
         isRawCapturing,
         previewPaused,
-        useFilteredPreview,
         catalogHolder.value,
         resumeRebindTick,
         glRecoveryTick.value
@@ -481,6 +537,8 @@ fun CameraPreviewView(
             return@LaunchedEffect
         }
 
+
+        var didBind = false
         try {
             if (isFrontCamera) {
                 val boundCam = previewManager.bindDefaultCamera(
@@ -531,6 +589,7 @@ fun CameraPreviewView(
                     activeImageCapture = bound.imageCapture
                 }
             }
+            didBind = true
         } catch (e: CancellationException) {
             // A route change cancels this effect while CameraX is still
             // releasing the previous surface. Never turn that cancellation
@@ -538,6 +597,54 @@ fun CameraPreviewView(
             throw e
         } catch (e: Exception) {
             Log.e("CameraPreviewView", "Failed to bind camera lifecycle", e)
+        }
+        // `useFilteredPreview` here is the route this bind actually used, so a
+        // route flip that landed while the bind was in flight is picked up by
+        // the swap effect as a mismatch instead of being silently lost.
+        if (didBind) boundRouteFiltered = useFilteredPreview
+    }
+
+    // ── Look route swap (fallback only) ──
+    // With the session opened on the GL surface this never runs for an ordinary
+    // look switch — the shader just renders the new look on the stream it
+    // already has. It still has to run when the GL chain was not up in time
+    // and the session opened on the stock surface: the live Preview then takes
+    // the other provider and CameraX re-requests a surface on the session it
+    // already has (a rebuild with no frames for ~0.5 s, which is why the
+    // outgoing frame is held over the viewfinder until the new one presents).
+    // Both providers defer that request until their own surface exists
+    // (PreviewView natively, LutPreviewView via flushPendingSurfaceRequest),
+    // so an early swap cannot leave the new view waiting on a request nobody
+    // answers.
+    LaunchedEffect(useFilteredPreview, camera) {
+        camera ?: return@LaunchedEffect
+        val bound = boundRouteFiltered ?: return@LaunchedEffect
+        val wanted = useFilteredPreview
+        if (bound == wanted) return@LaunchedEffect
+        // The incoming surface has no picture until CameraX finishes the
+        // rebuild, so hold the outgoing route's last frame over the viewfinder
+        // for that window: a still of the scene reads as a stutter, black
+        // reads as a broken camera.
+        val outgoingFrame = if (wanted) {
+            normalPreviewView.bitmap
+        } else {
+            lutPreviewView.bitmap
+        }
+        routeCover = try {
+            outgoingFrame?.asImageBitmap()
+        } catch (e: Exception) {
+            Log.w("CameraPreviewView", "route cover capture failed", e)
+            null
+        }
+        lutPreviewView.armFirstFrame()
+        if (previewManager.switchSurfaceProvider(activeSurfaceProvider)) {
+            boundRouteFiltered = wanted
+        } else {
+            // Nothing live to swap (the session is still coming up): restart
+            // the bind path so the route can never stay on the wrong surface.
+            lutPreviewView.disarmFirstFrame()
+            routeCover = null
+            resumeRebindTick++
         }
     }
 
@@ -648,13 +755,14 @@ fun CameraPreviewView(
     val currentOnZoomOvershoot by rememberUpdatedState(onZoomOvershoot)
     val currentZoomEnabled by rememberUpdatedState(zoomEnabled)
 
-    // The native child must change together with the CameraX surface provider.
-    // key() disposes the old preview child before the manager binds the new
-    // provider, preventing an abandoned consumer during preset changes.
-    key(useFilteredPreview) {
-        AndroidView(
-            factory = { activePreviewView },
-            modifier = modifier.fillMaxSize().pointerInput(zoomEnabled) {
+    // Both preview views live in the tree in z-order: the GL view is always
+    // below, the stock CameraX PreviewView (only while pass-through is the
+    // routed look) above it. A look switch therefore changes which view is
+    // visible and which one owns the camera surface — it never mounts or
+    // unmounts a view under a running camera, which is what made the switch
+    // flash black.
+    Box(
+        modifier = modifier.fillMaxSize().pointerInput(zoomEnabled) {
             val heightPx = size.height.toFloat().coerceAtLeast(1f)
             awaitEachGesture {
                 // Await the down BEFORE the zoomEnabled check — this body must
@@ -746,9 +854,42 @@ fun CameraPreviewView(
                 currentOnZoomOvershoot(0f)
             }
             }
-        )
+    ) {
+        if (glMounted) {
+            AndroidView(
+                factory = { lutPreviewView },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+        // The stock CameraX surface is only mounted while it carries the
+        // session (cold-start fallback); once GL owns the route it would just
+        // be an idle extra TextureView.
+        if (boundRouteFiltered != true) {
+            AndroidView(
+                factory = { normalPreviewView },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+        routeCover?.let { frame ->
+            Image(
+                bitmap = frame,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
     }
 }
+
+/**
+ * Delay before the GL view is mounted. Long enough to be clear of the first
+ * edge-to-edge layout pass, short enough that its chain is warm well before a
+ * look can be tapped.
+ */
+private const val GL_MOUNT_DELAY_MS = 700L
+
+/** Upper bound for holding the outgoing route's frame over a covered swap. */
+private const val GL_COVER_TIMEOUT_MS = 1_200L
 
 private fun tickIndexOf(zoom: Float): Int {
     if (zoom <= 0f) return 0

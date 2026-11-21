@@ -71,6 +71,13 @@ enum class FilmPreset(
      */
     val defaultSaturation: Float = 1.0f,
     /**
+     * Per-preset vibrance in [0, 1]: saturation weighted by inverse
+     * saturation, so muted tones gain richness while skin and primaries
+     * barely move. 0 = stage skipped, which keeps every existing preset
+     * pixel-identical.
+     */
+    val defaultVibrance: Float = 0f,
+    /**
      * Halation / bloom strength in [0, 1]. Simulates light scattering through
      * film emulsion layers, creating a warm glow around bright highlights.
      * Key characteristic of warm color negative stocks.
@@ -155,6 +162,33 @@ enum class FilmPreset(
     /** Warm corner light-leak strength in [0, 1]. */
     val defaultLightLeak: Float = 0f) {
 
+    /**
+     * Pass-through preset — no LUT, no grain, no film curve, identity
+     * contrast/saturation, no bloom, no split toning, no fringing. Picking
+     * this profile is equivalent to a stock phone camera: the sensor
+     * image is captured with raw white-balance applied and zero
+     * film-grade processing on top.
+     *
+     * Labelled "Standard" because that is what it is: the ungraded baseline
+     * every other look is judged against, and the look a fresh install opens
+     * on. The enum constant and its id stay `NORMAL` / `normal` — that string
+     * is persisted, keyed in the swatch table and migrated from legacy enum
+     * names, so only the label and its slot moved.
+     *
+     * Leads the Film-Style picker: the curated sequence in
+     * `CameraProfileRegistry` opens with it. The selection is persisted by
+     * id, never by ordinal, and the legacy `filmStyleScrollIndex` is ignored
+     * by the grid picker, so reordering does not remap an existing install's
+     * saved look.
+     *
+     * The blank `assetPath` is the signal to `loadLut()` to skip the
+     * CubeLutParser entirely (it short-circuits on `isBlank()` rather
+     * than throwing an IOException each time the preset is selected).
+     */
+    NORMAL(
+        "Standard",
+        ""
+    ),
     WARM_PORTRAIT(
         "Warm Portrait",
         "luts/warm_portrait.cube",
@@ -334,27 +368,6 @@ enum class FilmPreset(
         defaultVignette = 1.12f,
         defaultDust = 0.10f,
         defaultLightLeak = 0.08f
-    ),
-
-    /**
-     * Pass-through preset — no LUT, no grain, no film curve, identity
-     * contrast/saturation, no bloom, no split toning, no fringing. Picking
-     * this profile is equivalent to a stock phone camera: the sensor
-     * image is captured with raw white-balance applied and zero
-     * film-grade processing on top.
-     *
-     * Placed LAST in the enum (rather than first) so that the existing
-     * DataStore-persisted `filmStyleScrollIndex` / `activePreset` keep
-     * their old mapping for upgraded installs: index 0 stays
-     * WARM_PORTRAIT instead of silently shifting to NORMAL on relaunch.
-     *
-     * The blank `assetPath` is the signal to `loadLut()` to skip the
-     * CubeLutParser entirely (it short-circuits on `isBlank()` rather
-     * than throwing an IOException each time the preset is selected).
-     */
-    NORMAL(
-        "Normal",
-        ""
     );
 }
 

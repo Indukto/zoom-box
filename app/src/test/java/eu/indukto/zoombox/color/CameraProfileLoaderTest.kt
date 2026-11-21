@@ -204,11 +204,17 @@ class CameraProfileLoaderTest {
      * enum's profileIds exactly: that string is what gets persisted.
      */
     @Test
-    fun `enum entries expose one catalog slot per preset in order`() {
+    fun `enum entries expose one catalog slot per preset`() {
         val entries = CameraProfileRegistry.enumEntries()
 
-        assertEquals(FilmPreset.entries.map { it.profileId }, entries.map { it.id })
+        assertEquals(
+            FilmPreset.entries.map { it.profileId }.toSet(),
+            entries.map { it.id }.toSet()
+        )
         assertEquals(entries.size, entries.map { it.id }.toSet().size)
+        // The seed already uses the curated picker slots, so the grid does not
+        // reshuffle when the asset-backed catalog replaces it.
+        assertEquals(FilmPreset.NORMAL.profileId, entries.first().id)
         for (entry in entries) {
             assertEquals(entry.id, entry.profile.id)
             assertNotNull(entry.preset)
@@ -223,6 +229,21 @@ class CameraProfileLoaderTest {
             .map { it.id }
 
         assertEquals(listOf(FilmPreset.NORMAL.profileId), passThrough)
+    }
+
+    /** Vibrance is opt-in: absent keys parse to 0, a present key round-trips. */
+    @Test
+    fun `vibrance defaults to zero and survives the writer`() {
+        val without = CameraProfileLoader.parse(
+            """{"id": "no_vib", "displayName": "No Vib", "look": {}}"""
+        ).look
+        assertEquals(0f, without.vibrance, 0f)
+
+        val with = CameraProfileLoader.parse(
+            """{"id": "vib", "displayName": "Vib", "look": {"vibrance": 0.35}}"""
+        )
+        assertEquals(0.35f, with.look.vibrance, 0f)
+        assertEquals(with, CameraProfileLoader.parse(CameraProfileWriter.toJson(with)))
     }
 
     /** A JSON-defined look grades even with no render stage switched on. */

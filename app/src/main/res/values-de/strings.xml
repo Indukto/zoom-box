@@ -37,7 +37,7 @@
     <string name="splash_rationale_description">Der Kamerazugriff wurde verweigert. Gewähren Sie ihn, um weiter zu fotografieren — oder aktivieren Sie ihn jederzeit in den Systemeinstellungen.</string>
     <string name="splash_privacy_note">Offline • Keine Werbung • Fotos bleiben auf dem Gerät</string>
     <string name="splash_feature_zoom">Framing mit der Zoom-Box</string>
-    <string name="splash_feature_film">13 Film-Looks</string>
+    <string name="splash_feature_film">15 Film-Looks</string>
     <string name="splash_feature_offline">Komplett offline</string>
     <string name="enable_camera">KAMERA AKTIVIEREN</string>
     <string name="splash_open_settings">EINSTELLUNGEN ÖFFNEN</string>
@@ -108,6 +108,8 @@
     <string name="viewfinder_section">SUCHER</string>
     <string name="grid_lines_label">Rasterlinien</string>
     <string name="grid_lines_subtitle">Drittel-Raster-Overlay beim Bildaufbau</string>
+    <string name="shutter_sound_label">Auslöser-Ton</string>
+    <string name="shutter_sound_subtitle">Klick beim Auslösen einer Aufnahme</string>
     <string name="backdrop_blur_label">Hintergrundunschärfe</string>
     <string name="backdrop_blur_subtitle">Milchglas hinter der Blase und den Panels</string>
     <string name="self_timer_label">Selbstauslöser</string>
@@ -206,6 +208,7 @@
     <string name="look_slider_film_curve">Filmkurve</string>
     <string name="look_slider_contrast">Kontrast</string>
     <string name="look_slider_saturation">Sättigung</string>
+    <string name="look_slider_vibrance">Dynamik</string>
     <string name="look_slider_highlight_rolloff">Lichter-Roll-off</string>
     <string name="look_slider_fade">Fade</string>
     <string name="look_slider_vignette">Vignette</string>

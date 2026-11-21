@@ -3,7 +3,8 @@
 Guidance for AI coding agents. Human-facing docs: [README.md](README.md).
 
 **Zoom Box Camera** is a retro film camera app for Android (API 29+): a live *Zoom Box*
-crop overlay on the viewfinder, 13 JSON-defined film looks graded through `.cube` 3D LUTs,
+crop overlay on the viewfinder, 15 JSON-defined film looks (12 LUT-backed) graded through
+`.cube` 3D LUTs,
 CameraX preview/capture plus Camera2 RAW (DNG), and a deliberately offline,
 permission-minimal design. Single Gradle module `:app`; UI is Compose + Material 3
 (Material 3 Expressive), architecture is MVVM over `StateFlow`. Kotlin 2.2.10, AGP 9.4.1,
@@ -62,7 +63,7 @@ config-cache failure, retry once with `--no-configuration-cache`.
 1. **Offline is the product.** No `INTERNET` permission, no analytics, ads, trackers or
    crash reporting, and no new permission without an explicit request. The manifest, store
    listing and data-safety answers all assert this.
-2. **Bundled looks are assets; user looks are documents.** The thirteen shipped looks are
+2. **Bundled looks are assets; user looks are documents.** The fifteen shipped looks are
    `assets/cameras/` JSON plus `.cube` files and are never written to — add or tune one as
    an asset change. Three sub-rules hold that line:
    - A look the *user* authors lives in `filesDir/looks/<id>.json` in the same schema.
@@ -73,8 +74,9 @@ config-cache failure, retry once with `--no-configuration-cache`.
      `UserLutStore` owns, and `CameraViewModel.loadLutByPath` is the single resolver for
      both. Preview and capture read that one path or they drift.
    - The writer and the loader are one contract: `CameraProfileWriter` must emit exactly
-     the keys `CameraProfileLoader` reads. Renaming a key on one side only is silent today
-     — there is no round-trip test — so change both in the same commit.
+     the keys `CameraProfileLoader` reads. `CameraProfileWriterTest` round-trips every
+     bundled profile and pins the emitted key set, so a one-sided rename fails there —
+     change both sides in the same commit and rerun that suite.
 3. **One `RetroRenderParams` snapshot drives all three render back-ends** (live GL shader,
    CPU capture, GPU capture). Change the shared param model and all three follow; never
    fork the math into a single back-end.
@@ -118,11 +120,10 @@ config-cache failure, retry once with `--no-configuration-cache`.
   releases are deliberately avoided. `gradle/libs.versions.toml` records the reason next
   to each pinned version — read those comments before bumping anything, and expect
   AAR-metadata failures.
-- **The package was renamed** from `com.example` to `eu.indukto.zoombox`, and the fallout
-  is still in the tree: `.gitignore` ends with a dozen `/app/src/test/java/com/example/…`
-  rules that match nothing (one of them, `CameraProfileWriterTest.kt`, was how several
-  look-editor tests stayed out of the repo). Assume any `com/example` path you read is
-  stale; grep before trusting one.
+- **The package was renamed** from `com.example` to `eu.indukto.zoombox`. The old
+  `/app/src/test/java/com/example/…` ignore rules are gone, so `CameraProfileWriterTest.kt`
+  and the other look-editor tests are tracked again; assume any `com/example` path you
+  read is stale, and grep before trusting one.
 - **No LUT provenance file.** The bundled `.cube` files have no `NOTICE.txt` in the tree
   (the app ships GPL-3.0). If you add a LUT from outside the project, record where it came
   from and under what licence.

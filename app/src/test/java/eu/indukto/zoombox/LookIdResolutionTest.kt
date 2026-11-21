@@ -64,7 +64,10 @@ class LookIdResolutionTest {
             UserPreferencesRepository.DEFAULT_LOOK_ID,
             UserPreferencesRepository.resolveLookId("   ")
         )
-        assertEquals("warm_portrait", UserPreferencesRepository.DEFAULT_LOOK_ID)
+        assertEquals("normal", UserPreferencesRepository.DEFAULT_LOOK_ID)
+        // The id stays `normal` so persisted selections keep resolving; only
+        // the label the picker shows became "Standard".
+        assertEquals("Standard", FilmPreset.NORMAL.displayName)
     }
 
     @Test

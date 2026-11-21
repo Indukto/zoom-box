@@ -3,6 +3,9 @@
 import androidx.test.core.app.ApplicationProvider
 import eu.indukto.zoombox.color.CameraProfileRegistry
 import eu.indukto.zoombox.color.profileId
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -37,11 +40,16 @@ class CameraLookStateTest {
     @Test
     fun `the picker catalog is populated before any asset scan`() {
         // The UI must never render an empty grid, so the catalog is seeded
-        // from the enum at construction time.
+        // from the enum at construction time. The asset-backed replacement
+        // can land at any moment after that, so pin the seeded prefix rather
+        // than the list size: the prefix is what the first frame renders.
         val ids = viewModel().lookCatalog.value.map { it.id }
 
-        assertEquals(FilmPreset.entries.size, ids.size)
-        assertEquals("normal", ids.last())
+        assertEquals(
+            FilmPreset.entries.map { it.profileId }.toSet(),
+            ids.toSet()
+        )
+        assertEquals("normal", ids.first())
     }
 
     @Test
@@ -71,10 +79,24 @@ class CameraLookStateTest {
         assertFalse(vm.isPassThroughLook("no_such_look"))
     }
 
+    /**
+     * The catalog starts as the enum-only seed and is replaced once the
+     * registry's asset scan (`Dispatchers.IO`) finishes. Cycle order is only
+     * meaningful against one of those two lists, so wait for the replacement
+     * before snapshotting: an id list read mid-scan compares the enum order's
+     * tail with the asset-backed order's tail and fails on nothing.
+     */
+    private fun settledCatalogIds(vm: CameraViewModel): List<String> = runBlocking {
+        withTimeoutOrNull(10_000) {
+            vm.lookCatalog.first { it.size > FilmPreset.entries.size }
+        }
+        vm.lookCatalog.value.map { it.id }
+    }
+
     @Test
     fun `cycling walks the catalog and wraps at both ends`() {
         val vm = viewModel()
-        val ids = vm.lookCatalog.value.map { it.id }
+        val ids = settledCatalogIds(vm)
         assertTrue("catalog too small to exercise the wrap", ids.size > 2)
 
         vm.setLook(ids[1])

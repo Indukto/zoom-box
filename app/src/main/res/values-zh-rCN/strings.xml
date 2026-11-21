@@ -34,7 +34,7 @@
     <string name="splash_rationale_description">相机权限被拒绝。允许权限以继续拍摄 — 或随时在系统设置中开启。</string>
     <string name="splash_privacy_note">离线 • 无广告 • 照片保留在设备上</string>
     <string name="splash_feature_zoom">变焦框构图</string>
-    <string name="splash_feature_film">13 种胶片风格</string>
+    <string name="splash_feature_film">15 种胶片风格</string>
     <string name="splash_feature_offline">完全离线</string>
     <string name="enable_camera">启用相机</string>
     <string name="splash_open_settings">打开设置</string>
@@ -101,6 +101,8 @@
     <string name="viewfinder_section">取景器</string>
     <string name="grid_lines_label">网格线</string>
     <string name="grid_lines_subtitle">构图时显示三分法叠加</string>
+    <string name="shutter_sound_label">快门声音</string>
+    <string name="shutter_sound_subtitle">拍照时播放咔嚓声</string>
     <string name="backdrop_blur_label">背景虚化</string>
     <string name="backdrop_blur_subtitle">气泡和面板后的磨砂玻璃</string>
     <string name="self_timer_label">自拍定时</string>
@@ -195,6 +197,7 @@
     <string name="look_slider_film_curve">胶片曲线</string>
     <string name="look_slider_contrast">对比度</string>
     <string name="look_slider_saturation">饱和度</string>
+    <string name="look_slider_vibrance">自然饱和度</string>
     <string name="look_slider_highlight_rolloff">高光过渡</string>
     <string name="look_slider_fade">褪色</string>
     <string name="look_slider_vignette">暗角</string>

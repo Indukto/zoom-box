@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Close
@@ -129,6 +130,7 @@ private fun SettingsContent(
     val outputResolution by viewModel.outputResolution.collectAsState()
     val showGalleryFrame by viewModel.showGalleryFrame.collectAsState()
     val showGridLines by viewModel.showGridLines.collectAsState()
+    val shutterSoundEnabled by viewModel.shutterSoundEnabled.collectAsState()
     val doubleExposureActive by viewModel.doubleExposureActive.collectAsState()
     // No ghost yet means the effect is armed but has nothing to blend with:
     // the first shot after switching it on is a normal one. Say so rather
@@ -311,6 +313,19 @@ private fun SettingsContent(
                             onCheckedChange = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 viewModel.toggleGridLines()
+                            }
+                        )
+                        CardDivider()
+                        SettingsSwitchRow(
+                            icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                            label = stringResource(R.string.shutter_sound_label),
+                            subtitle = stringResource(R.string.shutter_sound_subtitle),
+                            checked = shutterSoundEnabled,
+                            enabled = true,
+                            testTag = "shutter_sound_switch",
+                            onCheckedChange = { enabled ->
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                viewModel.setShutterSoundEnabled(enabled)
                             }
                         )
                         CardDivider()
@@ -843,7 +858,7 @@ private fun ResolutionBlock(
 /**
  * Material You single-choice segmented row for the photo aspect ratio
  * (4:3 Standard, 3:2 Tall, 16:9 Wide, 1:1 Square). The selected segment gets the
- * secondary-container tint; a helper line below describes the chosen ratio.
+ * secondary-container tint; the header's helper line names the chosen ratio.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -851,7 +866,6 @@ private fun AspectRatioBlock(
     selected: AspectRatio,
     onSelect: (AspectRatio) -> Unit
 ) {
-    val colorScheme = MaterialTheme.colorScheme
     Column(modifier = Modifier.fillMaxWidth()) {
         SegmentedBlockHeader(
             icon = Icons.Rounded.Crop,
@@ -890,20 +904,6 @@ private fun AspectRatioBlock(
                 )
             }
         }
-        // Keep the tinted-helper affordance of the previous design: a quiet
-        // caption confirming what the chosen crop is for. Color comes from
-        // onSurfaceVariant so it never competes with the section header.
-        Text(
-            text = when (selected) {
-                AspectRatio.RATIO_4_3 -> stringResource(R.string.aspect_ratio_standard)
-                AspectRatio.RATIO_3_2 -> stringResource(R.string.aspect_ratio_tall)
-                AspectRatio.RATIO_16_9 -> stringResource(R.string.aspect_ratio_wide)
-                AspectRatio.RATIO_1_1 -> stringResource(R.string.aspect_ratio_square)
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 20.dp, bottom = 8.dp)
-        )
     }
 }
 

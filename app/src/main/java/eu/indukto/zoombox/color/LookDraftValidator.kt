@@ -81,6 +81,7 @@ object LookDraftValidator {
         filmCurve = params.filmCurve.coerceIn(0f, 1f),
         contrast = params.contrast.coerceIn(MIN_CONTRAST, MAX_CONTRAST),
         saturation = params.saturation.coerceIn(0f, MAX_SATURATION),
+        vibrance = params.vibrance.coerceIn(0f, 1f),
         bloom = params.bloom.coerceIn(0f, 1f),
         fringing = params.fringing.coerceIn(0f, MAX_FRINGING),
         halationStrength = params.halationStrength.coerceIn(0f, 1f),

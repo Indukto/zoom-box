@@ -94,6 +94,46 @@ class LensCatalog(private val context: Context) {
         }
 
         /**
+         * Drops virtual in-sensor-zoom crop modes: a longer-focal profile
+         * that shares the logical camera, physical sensor size and aperture
+         * with a wider profile is that lens cropped, not a separate camera.
+         * Keeps the widest entry of each group, so phantom "116mm" labels
+         * that route to the primary sensor never reach the lens picker.
+         *
+         * Aperture is part of the identity because one sensor model can back
+         * two genuinely different lenses: the Pixel 9 Pro XL's 48MP
+         * ultrawide (f/1.7) and 5x telephoto (f/2.8) both report a 1/2.55"
+         * SENSOR_INFO_PHYSICAL_SIZE. Grouping by size alone treated the tele
+         * as a crop of the ultrawide and removed it, leaving the catalog
+         * with no TELE role — the reported "tele camera doesn't work".
+         *
+         * Pure (no logging — [enumerate] diffs the result and logs the
+         * removals) so unit tests pin the grouping without a device.
+         */
+        internal fun dedupInSensorCrops(
+            profiles: List<LensProfile>,
+            sensorKeys: List<String?>
+        ): List<LensProfile> {
+            if (profiles.size != sensorKeys.size) return profiles
+            val toRemove = mutableSetOf<Int>()
+            val seenGroup = mutableMapOf<String, Int>()
+            for (i in profiles.indices) {
+                val sensorKey = sensorKeys[i] ?: continue
+                val groupKey = "${profiles[i].logicalCameraId}|$sensorKey|${profiles[i].maxApertureF}"
+                val existing = seenGroup[groupKey]
+                if (existing == null) {
+                    seenGroup[groupKey] = i
+                } else if (profiles[i].equivFocalMm < profiles[existing].equivFocalMm) {
+                    toRemove.add(existing)
+                    seenGroup[groupKey] = i
+                } else {
+                    toRemove.add(i)
+                }
+            }
+            return profiles.filterIndexed { i, _ -> i !in toRemove }
+        }
+
+        /**
          * Classifies a lens by its 35mm-equivalent focal length.
          * In the companion (not an instance method) so unit tests pin the
          * thresholds without a Context.
@@ -348,40 +388,25 @@ class LensCatalog(private val context: Context) {
         // Xiaomi/MediaTek HALs commonly expose a "virtual" physical camera
         // within a logical multi-camera that represents an in-sensor zoom
         // crop mode of the primary sensor — not a separate physical lens.
-        // These share the same SENSOR_INFO_PHYSICAL_SIZE but report a longer
-        // equivalent focal length. Detecting them by grouping (logical camera
-        // + physical sensor size) and keeping only the widest focal length
-        // eliminates phantom lenses that show a "116mm" label but route to
-        // the same sensor as the primary lens.
+        // The pure pass keeps the widest entry per (logical camera, sensor,
+        // aperture) group, so phantom "116mm" labels that route to the
+        // primary sensor never reach the lens picker. See
+        // [dedupInSensorCrops] for why aperture is part of the identity.
         if (profileSensorKeys.size == profiles.size) {
-            val toRemove = mutableSetOf<Int>()
-            val seenGroup = mutableMapOf<String, Int>()
-            for (i in profiles.indices) {
-                val logicalId = profiles[i].logicalCameraId
-                val sensorKey = profileSensorKeys[i] ?: continue
-                val groupKey = "$logicalId|$sensorKey"
-                val existing = seenGroup[groupKey]
-                if (existing != null) {
-                    if (profiles[i].equivFocalMm < profiles[existing].equivFocalMm) {
-                        toRemove.add(existing)
-                        seenGroup[groupKey] = i
-                        Log.w(TAG, "Dedup sensor=$sensorKey logical=$logicalId — " +
-                            "keep=${profiles[i].equivFocalMm}mm(physical=${profiles[i].physicalCameraId}) " +
-                            "drop=${profiles[existing].equivFocalMm}mm(physical=${profiles[existing].physicalCameraId})")
-                    } else {
-                        toRemove.add(i)
-                        Log.w(TAG, "Dedup sensor=$sensorKey logical=$logicalId — " +
-                            "keep=${profiles[existing].equivFocalMm}mm(physical=${profiles[existing].physicalCameraId}) " +
-                            "drop=${profiles[i].equivFocalMm}mm(physical=${profiles[i].physicalCameraId})")
+            val beforeDedup = profiles.toList()
+            val deduped = dedupInSensorCrops(profiles, profileSensorKeys)
+            if (deduped.size != beforeDedup.size) {
+                val keptIds = deduped.mapTo(mutableSetOf()) { it.physicalCameraId }
+                for (i in beforeDedup.indices) {
+                    val removed = beforeDedup[i]
+                    if (removed.physicalCameraId !in keptIds) {
+                        Log.w(TAG, "Dedup crop sensor=${profileSensorKeys[i]} " +
+                            "logical=${removed.logicalCameraId} aperture=f/${removed.maxApertureF} — " +
+                            "drop=${removed.equivFocalMm}mm(physical=${removed.physicalCameraId})")
                     }
-                } else {
-                    seenGroup[groupKey] = i
                 }
-            }
-            if (toRemove.isNotEmpty()) {
-                val deduped = profiles.filterIndexed { i, _ -> i !in toRemove }
-                Log.i("LensSwitch", "Dedup removed ${toRemove.size} in-sensor-zoom crop(s), " +
-                    "${deduped.size} profile(s) remain")
+                Log.i("LensSwitch", "Dedup removed ${beforeDedup.size - deduped.size} " +
+                    "in-sensor-zoom crop(s), ${deduped.size} profile(s) remain")
                 profiles.clear()
                 profiles.addAll(deduped)
             }

@@ -34,7 +34,7 @@
     <string name="splash_rationale_description">카메라 접근이 거부되었습니다. 계속 촬영하려면 허용하세요 — 시스템 설정에서 언제든지 켤 수 있습니다.</string>
     <string name="splash_privacy_note">오프라인 • 광고 없음 • 사진은 기기에 보관</string>
     <string name="splash_feature_zoom">줌 박스 프레이밍</string>
-    <string name="splash_feature_film">13가지 필름 룩</string>
+    <string name="splash_feature_film">15가지 필름 룩</string>
     <string name="splash_feature_offline">완전 오프라인</string>
     <string name="enable_camera">카메라 활성화</string>
     <string name="splash_open_settings">설정 열기</string>
@@ -101,6 +101,8 @@
     <string name="viewfinder_section">뷰파인더</string>
     <string name="grid_lines_label">그리드 선</string>
     <string name="grid_lines_subtitle">구도용 삼분할 오버레이</string>
+    <string name="shutter_sound_label">셔터 소리</string>
+    <string name="shutter_sound_subtitle">사진 촬영 시 클릭음 재생</string>
     <string name="backdrop_blur_label">배경 블러</string>
     <string name="backdrop_blur_subtitle">버블과 패널 뒤의 프로스티드 글래스</string>
     <string name="self_timer_label">셀프 타이머</string>
@@ -195,6 +197,7 @@
     <string name="look_slider_film_curve">필름 커브</string>
     <string name="look_slider_contrast">대비</string>
     <string name="look_slider_saturation">채도</string>
+    <string name="look_slider_vibrance">생동감</string>
     <string name="look_slider_highlight_rolloff">하이라이트 롤오프</string>
     <string name="look_slider_fade">페이드</string>
     <string name="look_slider_vignette">비네팅</string>

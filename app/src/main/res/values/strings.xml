@@ -36,7 +36,7 @@
     <string name="splash_rationale_description">Camera access was denied. Grant it to keep shooting — or enable it anytime in system Settings.</string>
     <string name="splash_privacy_note">Offline • No ads • Photos stay on device</string>
     <string name="splash_feature_zoom">Zoom Box framing</string>
-    <string name="splash_feature_film">13 film looks</string>
+    <string name="splash_feature_film">15 film looks</string>
     <string name="splash_feature_offline">Fully offline</string>
     <string name="enable_camera">ENABLE CAMERA</string>
     <string name="splash_open_settings">OPEN SETTINGS</string>
@@ -108,6 +108,8 @@
     <string name="viewfinder_section">VIEWFINDER</string>
     <string name="grid_lines_label">Grid lines</string>
     <string name="grid_lines_subtitle">Rule-of-thirds overlay while framing</string>
+    <string name="shutter_sound_label">Shutter sound</string>
+    <string name="shutter_sound_subtitle">Click when a photo is taken</string>
     <string name="backdrop_blur_label">Backdrop blur</string>
     <string name="backdrop_blur_subtitle">Frosted glass behind the bubble and panels</string>
     <string name="self_timer_label">Self timer</string>
@@ -210,6 +212,7 @@
     <string name="look_slider_film_curve">Film curve</string>
     <string name="look_slider_contrast">Contrast</string>
     <string name="look_slider_saturation">Saturation</string>
+    <string name="look_slider_vibrance">Vibrance</string>
     <string name="look_slider_highlight_rolloff">Highlight roll-off</string>
     <string name="look_slider_fade">Fade</string>
     <string name="look_slider_vignette">Vignette</string>

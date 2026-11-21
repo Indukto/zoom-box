@@ -34,7 +34,7 @@
     <string name="splash_rationale_description">В доступе к камере отказано. Разрешите его, чтобы продолжать снимать, — или включите в любое время в системных настройках.</string>
     <string name="splash_privacy_note">Офлайн • Без рекламы • Фото остаются на устройстве</string>
     <string name="splash_feature_zoom">Кадрирование с зум-рамкой</string>
-    <string name="splash_feature_film">13 плёночных стилей</string>
+    <string name="splash_feature_film">15 плёночных стилей</string>
     <string name="splash_feature_offline">Полностью офлайн</string>
     <string name="enable_camera">ВКЛЮЧИТЬ КАМЕРУ</string>
     <string name="splash_open_settings">ОТКРЫТЬ НАСТРОЙКИ</string>
@@ -101,6 +101,8 @@
     <string name="viewfinder_section">ВИДОИСКАТЕЛЬ</string>
     <string name="grid_lines_label">Линии сетки</string>
     <string name="grid_lines_subtitle">Сетка третей при кадрировании</string>
+    <string name="shutter_sound_label">Звук затвора</string>
+    <string name="shutter_sound_subtitle">Щелчок при съёмке</string>
     <string name="backdrop_blur_label">Размытие фона</string>
     <string name="backdrop_blur_subtitle">Матовое стекло за пузырьком и панелями</string>
     <string name="self_timer_label">Автоспуск</string>
@@ -195,6 +197,7 @@
     <string name="look_slider_film_curve">Кривая плёнки</string>
     <string name="look_slider_contrast">Контраст</string>
     <string name="look_slider_saturation">Насыщенность</string>
+    <string name="look_slider_vibrance">Вибрация</string>
     <string name="look_slider_highlight_rolloff">Спад светов</string>
     <string name="look_slider_fade">Выцветание</string>
     <string name="look_slider_vignette">Виньетка</string>

@@ -34,7 +34,7 @@
     <string name="splash_rationale_description">Cameratoegang is geweigerd. Geef toestemming om te blijven fotograferen — of schakel deze op elk moment in via de systeeminstellingen.</string>
     <string name="splash_privacy_note">Offline • Geen advertenties • Foto’s blijven op het apparaat</string>
     <string name="splash_feature_zoom">Kaderen met Zoom Box</string>
-    <string name="splash_feature_film">13 filmlooks</string>
+    <string name="splash_feature_film">15 filmlooks</string>
     <string name="splash_feature_offline">Volledig offline</string>
     <string name="enable_camera">CAMERA INSCHAKELEN</string>
     <string name="splash_open_settings">INSTELLINGEN OPENEN</string>
@@ -101,6 +101,8 @@
     <string name="viewfinder_section">ZOEKER</string>
     <string name="grid_lines_label">Rasterlijnen</string>
     <string name="grid_lines_subtitle">Derden-overlay tijdens het kaderen</string>
+    <string name="shutter_sound_label">Sluitergeluid</string>
+    <string name="shutter_sound_subtitle">Klik bij het maken van een foto</string>
     <string name="backdrop_blur_label">Achtergrondvervaging</string>
     <string name="backdrop_blur_subtitle">Mat glas achter de bel en de panelen</string>
     <string name="self_timer_label">Zelfontspanner</string>
@@ -195,6 +197,7 @@
     <string name="look_slider_film_curve">Filmcurve</string>
     <string name="look_slider_contrast">Contrast</string>
     <string name="look_slider_saturation">Verzadiging</string>
+    <string name="look_slider_vibrance">Levendigheid</string>
     <string name="look_slider_highlight_rolloff">Overgang van hooglichten</string>
     <string name="look_slider_fade">Vervaging</string>
     <string name="look_slider_vignette">Vignet</string>

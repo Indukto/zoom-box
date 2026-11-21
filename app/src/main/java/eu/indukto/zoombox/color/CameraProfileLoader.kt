@@ -58,6 +58,7 @@ object CameraProfileLoader {
             filmCurve = look.optDouble("filmCurve", 0.0).toFloat(),
             contrast = look.optDouble("contrast", 1.0).toFloat(),
             saturation = look.optDouble("saturation", 1.0).toFloat(),
+            vibrance = look.optDouble("vibrance", 0.0).toFloat(),
             bloom = look.optDouble("bloom", 0.0).toFloat(),
             fringing = look.optDouble("fringing", 0.0).toFloat(),
             halationStrength = look.optDouble("halationStrength", 0.0).toFloat(),

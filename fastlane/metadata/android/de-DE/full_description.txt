@@ -1,7 +1,7 @@
 ZoomBox Camera ist eine Retro-Kamera, die dir vor dem Auslösen den exakten Bildausschnitt zeigt: Eine Live-Zoom-Box liegt über dem Sucher – was du rahmst, ist was du speicherst.
 
 FILMLOOKS
-13 handabgestimmte Filmgrade (Warm Portrait, Monochrome 400, Instant Classic, Cross Process, Golden 200, CCD Digicam u. v. m.), live im Sucher und eingebrannt in deine JPEGs.
+15 handabgestimmte Filmgrade (Warm Portrait, Monochrome 400, Instant Classic, Cross Process, Golden 200, CCD Digicam u. v. m.), live im Sucher und eingebrannt in deine JPEGs.
 
 MANUELLE KONTROLLE
 Belichtungskorrektur in 1/10-Stufen, Farbtemperatur-Einstellung, Blitzmodi, Rasterlinien, Selbstauslöser, Multi-Lens-Wechsel (Ultraweitwinkel / Haupt / Tele).

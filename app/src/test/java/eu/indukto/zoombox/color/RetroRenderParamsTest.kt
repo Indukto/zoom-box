@@ -28,6 +28,9 @@ class RetroRenderParamsTest {
         assertEquals(0f, p.filmCurve, 0f)
         assertEquals(1.0f, p.contrast, 0f)
         assertEquals(1.0f, p.saturation, 0f)
+        // Vibrance is opt-in: the neutral snapshot leaves it off so every
+        // existing look keeps its historical rendering.
+        assertEquals(0f, p.vibrance, 0f)
         assertEquals(0f, p.bloom, 0f)
         assertEquals(0f, p.fringing, 0f)
         // Halation stays off unless a look asks for it, so the default
@@ -62,6 +65,7 @@ class RetroRenderParamsTest {
         assertEquals(preset.defaultFilmCurve, p.filmCurve, 0f)
         assertEquals(preset.defaultContrast, p.contrast, 0f)
         assertEquals(preset.defaultSaturation, p.saturation, 0f)
+        assertEquals(preset.defaultVibrance, p.vibrance, 0f)
         assertEquals(preset.defaultBloom, p.bloom, 0f)
         assertEquals(preset.defaultFringing, p.fringing, 0f)
         assertEquals(preset.shadowTintR, p.shadowTintR, 0f)
@@ -108,6 +112,7 @@ class RetroRenderParamsTest {
         assertFalse(RetroRenderParams().needsProcessing)
         assertTrue(RetroRenderParams(contrast = 1.01f).needsProcessing)
         assertTrue(RetroRenderParams(saturation = 0.9f).needsProcessing)
+        assertTrue(RetroRenderParams(vibrance = 0.01f).needsProcessing)
         assertTrue(RetroRenderParams(grainStrength = 0.01f).needsProcessing)
         assertTrue(RetroRenderParams(softFocus = 0.01f).needsProcessing)
         assertTrue(RetroRenderParams(shadowTintStrength = 0.01f).needsProcessing)

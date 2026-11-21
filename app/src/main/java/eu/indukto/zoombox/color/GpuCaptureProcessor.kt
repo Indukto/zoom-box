@@ -398,6 +398,7 @@ class GpuCaptureProcessor {
         setFloatUniform(program, "uFilmCurve", params.filmCurve)
         setFloatUniform(program, "uContrast", params.contrast)
         setFloatUniform(program, "uSaturation", params.saturation)
+        setFloatUniform(program, "uVibrance", params.vibrance)
         setFloatUniform(program, "uBloomStrength", params.bloom)
         setFloatUniform(program, "uFringing", params.fringing)
         setFloatUniform(program, "uShadowTintR", params.shadowTintR)

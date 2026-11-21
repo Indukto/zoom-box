@@ -34,6 +34,7 @@ debug.keystore
 # Build outputs — never commit.
 /app/debug/
 /app/release/*.apk
+/app/release/*.aab
 /app/release/mapping.txt
 /app/release/output-metadata.json
 /.build_tmp/
@@ -54,3 +55,5 @@ __pycache__/
 /app/src/test/roborazzi/film_style_picker.png
 /app/src/test/roborazzi/film_style_picker_bottom.png
 /app/src/test/roborazzi/look_editor_panel.png
+
+/.codex/

@@ -59,7 +59,14 @@ class LutPreviewView(
      * on the GL thread (postGl blocks and the teardown paths via
      * runGlBlocking), so no synchronization is needed.
      */
-    private var pendingSurfaceRequest: SurfaceRequest? = null
+    @Volatile private var pendingSurfaceRequest: SurfaceRequest? = null
+
+    /**
+     * Set by [cleanup] once the host has thrown this view away for good.
+     * A request that arrives after that must be refused rather than
+     * deferred, or CameraX would wait on a chain that is never rebuilt.
+     */
+    @Volatile private var released = false
 
     // The TextureView's own SurfaceTexture + last window size, kept so a dead
     // EGL context can be rebuilt against the same window surface (see
@@ -81,6 +88,19 @@ class LutPreviewView(
      * runs again.
      */
     var onContextLost: (() -> Unit)? = null
+
+    /**
+     * Invoked on the main thread by the first frame presented after
+     * [armFirstFrame]. Lets the host drop the still frame it holds over the
+     * viewfinder while CameraX reconfigures onto this surface.
+     */
+    var onFirstFrame: (() -> Unit)? = null
+
+    /**
+     * Volatile: armed from the UI thread right before the camera is pointed
+     * here, consumed on the GL thread by the first presented frame.
+     */
+    @Volatile private var firstFrameArmed = false
 
     private val cameraExecutor = Executors.newSingleThreadExecutor()
 
@@ -119,10 +139,19 @@ class LutPreviewView(
         lastSurfaceHeight = resolution.height
         renderer.setSurfaceBufferSize(lastSurfaceWidth, lastSurfaceHeight)
 
-        if (glHandler == null) {
-            // Torn down: refuse now instead of leaving CameraX waiting on a
-            // request nobody will ever answer.
+        if (released) {
+            // Torn down for good: refuse now instead of leaving CameraX
+            // waiting on a request nobody will ever answer.
             runCatching { request.willNotProvideSurface() }
+            return
+        }
+        if (glHandler == null) {
+            // Mounted but not attached yet (the host swaps this view in for
+            // the look route): the GL chain is created by the first
+            // SurfaceTexture callback, so DEFER the request and answer it
+            // from flushPendingSurfaceRequest once init has run.
+            pendingSurfaceRequest?.let { runCatching { it.willNotProvideSurface() } }
+            pendingSurfaceRequest = request
             return
         }
 
@@ -223,8 +252,21 @@ class LutPreviewView(
         renderer.setFlipH(flip)
     }
 
+    /** Ask for one [onFirstFrame] callback on the next presented frame. */
+    fun armFirstFrame() {
+        firstFrameArmed = true
+    }
+
+    /** Withdraw a pending [armFirstFrame] (the host's swap did not happen). */
+    fun disarmFirstFrame() {
+        firstFrameArmed = false
+    }
+
     /** Tear down everything. Call from the host's onDispose / onDestroy. */
     fun cleanup() {
+        released = true
+        pendingSurfaceRequest?.let { runCatching { it.willNotProvideSurface() } }
+        pendingSurfaceRequest = null
         runGlBlocking { teardownGlLocked() }
         quitGlThread()
         try { cameraExecutor.shutdown() } catch (_: Exception) {}
@@ -236,6 +278,12 @@ class LutPreviewView(
         // surfaces now so a re-attach starts clean. The camera executor stays
         // alive on purpose: this remember'ed instance is re-attached on
         // preset switches and the next bind reuses it.
+        //
+        // Any deferred request belongs to the session we are leaving, so it
+        // is refused here instead of being fulfilled against a stale surface
+        // on the next attach; CameraX issues a fresh request then.
+        pendingSurfaceRequest?.let { runCatching { it.willNotProvideSurface() } }
+        pendingSurfaceRequest = null
         runGlBlocking { teardownGlLocked() }
         quitGlThread()
     }
@@ -424,6 +472,9 @@ class LutPreviewView(
         renderer.onGlContextCreated()
         renderer.onGlSurfaceChanged(width, height)
         requestRender()
+        // A fresh chain has no picture yet: a frame announced by the previous
+        // chain does not apply to this one.
+        firstFrameArmed = false
     }
 
     private fun drawFrame() {
@@ -460,6 +511,9 @@ class LutPreviewView(
         }
         if (!EGL14.eglSwapBuffers(display, surface)) {
             Log.w(TAG, "drawFrame: eglSwapBuffers failed")
+        } else if (firstFrameArmed) {
+            firstFrameArmed = false
+            onFirstFrame?.let { cb -> post { cb() } }
         }
     }
 
@@ -469,6 +523,9 @@ class LutPreviewView(
         // teardown (or a lost context) can no longer provide.
         pendingSurfaceRequest?.let { runCatching { it.willNotProvideSurface() } }
         pendingSurfaceRequest = null
+        // The chain going away means no frame can arrive to finish the host's
+        // covered swap; let it clear its own still frame instead of waiting.
+        firstFrameArmed = false
         // Release the camera SurfaceTexture first: CameraX must re-provide a
         // surface after this, which the existing rebind path handles (same
         // contract as the old surface-destroy path).

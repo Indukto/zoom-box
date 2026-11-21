@@ -70,6 +70,7 @@ suspend fun Bitmap.applyRetroFilter(
     val filmCurve = params.filmCurve
     val contrast = params.contrast
     val saturation = params.saturation
+    val vibrance = params.vibrance
     val bloomStrength = params.bloom
     val shadowTintStrength = params.shadowTintStrength
     val shadowTintR = params.shadowTintR
@@ -233,29 +234,38 @@ suspend fun Bitmap.applyRetroFilter(
         val total = w * h
         val chunkSize = (total + numChunks - 1) / numChunks
 
+        // ── Ungraded source snapshot (soft-focus + fringing) ──
+        // A frozen copy of the input, taken before any stage rewrites
+        // `pixels` in place. Soft focus reads it as the pre-blur window
+        // (parallel chunks would otherwise see neighbours another chunk
+        // already blurred); fringing reads it as the ungraded tap source,
+        // mirroring the shader's `texture2D(uTexture, ±fringingOff)`, which
+        // samples the copied camera frame rather than the graded pixel.
+        // One shared array serves both, so a look using the two together pays
+        // a single copy. Memory cost is one extra IntArray
+        // (≈12 MB for a 3 MP capture); only allocated when either stage is
+        // on, so other presets pay nothing.
+        val softFocusActive = softFocus > 0f
+        val fringingActive = fringing > 0f
+        val sourceSnap: IntArray? = if (softFocusActive || fringingActive) {
+            val snap = buffers.softFocusSnapshot?.let { if (it.size >= pixelCount) it else null }
+                ?: IntArray(pixelCount).also { buffers.softFocusSnapshot = it }
+            System.arraycopy(pixels, 0, snap, 0, pixelCount)
+            snap
+        } else {
+            null
+        }
         // ── Soft-focus pre-pass (dreamcore) ──
-        // Reads a frozen copy of the input bitmap (snapshot), averages a
+        // Reads the frozen copy above, averages a
         // 3x3 box neighbourhood for each pixel, and writes the blurred
         // mix BACK INTO `pixels` (in-place). After this pass the rest of
         // the pipeline sees blurred pixels as its input — the WB, exposure,
         // S-curve and toning stages then operate on the soft signal so
         // the entire downstream image has the dreamy, smoothed look.
-        //
-        // Why a snapshot rather than reading directly from `pixels`:
-        // the parallel chunks below all access the same `pixels[]`
-        // array, and a blur sample at index p+X reads 8 neighbours that
-        // may already have been rewritten to the post-blur value by
-        // another chunk or by an earlier sweep through this chunk. A
-        // pre-capture snapshot freezes neighbours at their input values,
-        // so each pixel's blur sees a true box-3x3 window of the
-        // pre-blur bitmap. Memory cost is one extra IntArray (≈12 MB
-        // for a 3 MP capture); only allocated when softFocus > 0 so
-        // other presets pay nothing.
-        val softFocusActive = softFocus > 0f
         if (softFocusActive) {
-            val snap = buffers.softFocusSnapshot?.let { if (it.size >= pixelCount) it else null }
-                ?: IntArray(pixelCount).also { buffers.softFocusSnapshot = it }
-            System.arraycopy(pixels, 0, snap, 0, pixelCount)
+            // Guaranteed by the allocation above, which snapshots whenever
+            // soft focus (or fringing) is on.
+            val snap = sourceSnap!!
 
             val blursChunks = numChunks
             val blurChunkSize = (total + blursChunks - 1) / blursChunks
@@ -393,23 +403,39 @@ suspend fun Bitmap.applyRetroFilter(
                         }
 
                         // ── 3. Chromatic Fringing ──
-                        // Note: On CPU we simulate fringing by skewing R vs B
-                        // relative to G on bright edges. A simplified approach:
-                        // shift R and B oppositely based on horizontal gradient
-                        // approximation. For the CPU path we keep it lightweight:
-                        // we sample neighboring pixels through the array.
-                        // Actually, true fringing would need neighbor access which
-                        // is expensive in a per-pixel parallel loop. We approximate
-                        // it as a per-pixel color misregistration offset based on
-                        // local brightness gradient. For simplicity and performance,
-                        // we apply a slight R/B separation proportional to
-                        // (rf - bf) so that high-frequency color edges get a subtle
-                        // split — a cheap stand-in for optical misregistration.
-                        if (fringing > 0f) {
-                            val rOffset = (rf - bf) * fringing * 0.5f
-                            val bOffset = (bf - rf) * fringing * 0.5f
-                            rf = (rf + rOffset).coerceIn(0f, 1f)
-                            bf = (bf + bOffset).coerceIn(0f, 1f)
+                        // True spatial misregistration, mirroring the shader's
+                        // `texture2D(uTexture, vTexCoord ± fringingOff)`: R is
+                        // tapped right of the pixel and B left of it in the
+                        // *ungraded* source snapshot, then mixed toward the
+                        // graded pixel. Sampling the snapshot (never written
+                        // after creation) is race-free across the parallel
+                        // chunks; the bilinear tap reproduces the GL target's
+                        // linear filtering, so a sub-pixel offset still shifts
+                        // colour instead of vanishing into integer rounding.
+                        if (fringingActive) {
+                            val mixK = (fringing * 5f).coerceIn(0f, 1f)
+                            val offPx = fringing * 0.004f * w
+                            if (mixK > 0f && offPx > 0f && sourceSnap != null) {
+                                val rowBase = y * w
+                                val xR = (x + offPx).coerceIn(0f, (w - 1).toFloat())
+                                val xB = (x - offPx).coerceIn(0f, (w - 1).toFloat())
+                                val r0 = xR.toInt()
+                                val r1 = (r0 + 1).coerceAtMost(w - 1)
+                                val rF = xR - r0
+                                val b0 = xB.toInt()
+                                val b1 = (b0 + 1).coerceAtMost(w - 1)
+                                val bF = xB - b0
+                                val cR0 = sourceSnap[rowBase + r0]
+                                val cR1 = sourceSnap[rowBase + r1]
+                                val cB0 = sourceSnap[rowBase + b0]
+                                val cB1 = sourceSnap[rowBase + b1]
+                                val rTap = (((cR0 ushr 16) and 0xFF) * (1f - rF) +
+                                    ((cR1 ushr 16) and 0xFF) * rF) / 255f
+                                val bTap = ((cB0 and 0xFF) * (1f - bF) +
+                                    (cB1 and 0xFF) * bF) / 255f
+                                rf = (rf + (rTap - rf) * mixK).coerceIn(0f, 1f)
+                                bf = (bf + (bTap - bf) * mixK).coerceIn(0f, 1f)
+                            }
                         }
 
                         // ── 4. Film S-Curve ──
@@ -466,18 +492,16 @@ suspend fun Bitmap.applyRetroFilter(
                             if (radialT > 0f) {
                                 val clampedT = if (radialT > 1f) 1f else radialT
                                 val shaderA = clampedT * vigFadeMax
-                                val shaderC = clampedT * cornerRgb
+                                val cornerContrib = clampedT * cornerRgb * shaderA
+                                // Float all the way down, matching the shader's
+                                // `c.rgb * invA + cornerContrib/255`: the old
+                                // mid-pipe `(rf*255).toInt()` truncated up to 1
+                                // LSB per corner pixel before contrast, the LUT
+                                // and the final rounding ever saw it.
                                 val invA = 1f - shaderA
-                                val cornerContrib = shaderC * shaderA
-                                r8 = (rf * 255f).toInt()
-                                g8 = (gf * 255f).toInt()
-                                b8 = (bf * 255f).toInt()
-                                r8 = (r8 * invA + cornerContrib).toInt().coerceIn(0, 255)
-                                g8 = (g8 * invA + cornerContrib).toInt().coerceIn(0, 255)
-                                b8 = (b8 * invA + cornerContrib).toInt().coerceIn(0, 255)
-                                rf = r8 / 255f
-                                gf = g8 / 255f
-                                bf = b8 / 255f
+                                rf = rf * invA + cornerContrib / 255f
+                                gf = gf * invA + cornerContrib / 255f
+                                bf = bf * invA + cornerContrib / 255f
                             }
                         }
 
@@ -500,6 +524,24 @@ suspend fun Bitmap.applyRetroFilter(
                                 rf = (luma + (rf - luma) * saturation).coerceIn(0f, 1f)
                                 gf = (luma + (gf - luma) * saturation).coerceIn(0f, 1f)
                                 bf = (luma + (bf - luma) * saturation).coerceIn(0f, 1f)
+                            }
+                        }
+
+                        // ── 7.5. Vibrance (skin-protecting saturation) ──
+                        // Boosts saturation in inverse proportion to how
+                        // saturated the pixel already is, so muted film greens
+                        // and pastels gain richness while skin and primaries
+                        // barely move. Guarded so 0 skips the stage on every
+                        // back-end, keeping existing looks pixel-identical.
+                        if (vibrance > 0f) {
+                            val lumaV = rf * 0.299f + gf * 0.587f + bf * 0.114f
+                            val satV = (kotlin.math.max(rf, kotlin.math.max(gf, bf)) -
+                                kotlin.math.min(rf, kotlin.math.min(gf, bf))).coerceIn(0f, 1f)
+                            val vk = vibrance * (1f - satV)
+                            if (vk > 0f) {
+                                rf = (lumaV + (rf - lumaV) * (1f + vk)).coerceIn(0f, 1f)
+                                gf = (lumaV + (gf - lumaV) * (1f + vk)).coerceIn(0f, 1f)
+                                bf = (lumaV + (bf - lumaV) * (1f + vk)).coerceIn(0f, 1f)
                             }
                         }
 

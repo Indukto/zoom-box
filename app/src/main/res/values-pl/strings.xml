@@ -34,7 +34,7 @@
     <string name="splash_rationale_description">Odmówiono dostępu do aparatu. Przyznaj go, aby robić zdjęcia — lub włącz go w dowolnej chwili w ustawieniach systemowych.</string>
     <string name="splash_privacy_note">Offline • Bez reklam • Zdjęcia zostają na urządzeniu</string>
     <string name="splash_feature_zoom">Kadrowanie z Zoom Box</string>
-    <string name="splash_feature_film">13 stylów filmowych</string>
+    <string name="splash_feature_film">15 stylów filmowych</string>
     <string name="splash_feature_offline">W pełni offline</string>
     <string name="enable_camera">WŁĄCZ APARAT</string>
     <string name="splash_open_settings">OTWÓRZ USTAWIENIA</string>
@@ -101,6 +101,8 @@
     <string name="viewfinder_section">WIZJER</string>
     <string name="grid_lines_label">Linie siatki</string>
     <string name="grid_lines_subtitle">Siatka trójpodziału podczas kadrowania</string>
+    <string name="shutter_sound_label">Dźwięk migawki</string>
+    <string name="shutter_sound_subtitle">Kliknięcie przy robieniu zdjęcia</string>
     <string name="backdrop_blur_label">Rozmycie tła</string>
     <string name="backdrop_blur_subtitle">Mleczne szkło za bańką i panelami</string>
     <string name="self_timer_label">Samowyzwalacz</string>
@@ -195,6 +197,7 @@
     <string name="look_slider_film_curve">Krzywa filmu</string>
     <string name="look_slider_contrast">Kontrast</string>
     <string name="look_slider_saturation">Nasycenie</string>
+    <string name="look_slider_vibrance">Wibracja</string>
     <string name="look_slider_highlight_rolloff">Przejście świateł</string>
     <string name="look_slider_fade">Wyblaknięcie</string>
     <string name="look_slider_vignette">Winieta</string>

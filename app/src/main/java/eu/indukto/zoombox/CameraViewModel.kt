@@ -367,6 +367,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     private val _showGridLines = MutableStateFlow(false)
     val showGridLines: StateFlow<Boolean> = _showGridLines.asStateFlow()
 
+    // Whether the shutter plays the system camera click. Defaults on so the
+    // camera feels like the hardware shutter out of the box; the Settings page
+    // can silence it without touching the device's system sound settings.
+    private val _shutterSoundEnabled = MutableStateFlow(true)
+    val shutterSoundEnabled: StateFlow<Boolean> = _shutterSoundEnabled.asStateFlow()
+
     // Whether the in-app gallery wraps each photo in the white film-card
     // frame (phone name + EXIF strip). Defaults to off; the user opts in
     // from the Settings page.
@@ -442,6 +448,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     _activeLookId.value = saved.activeLookId
                     _flashMode.value = saved.flashMode
                     _showGridLines.value = saved.showGridLines
+                    _shutterSoundEnabled.value = saved.shutterSoundEnabled
                     _showGalleryFrame.value = saved.showGalleryFrame
                     _selfTimerMode.value = saved.selfTimerMode
                     _doubleExposureActive.value = saved.doubleExposureActive
@@ -1177,6 +1184,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         _showGridLines.value = !_showGridLines.value
         viewModelScope.launch { prefsRepo.saveShowGridLines(_showGridLines.value) }
     }
+    fun setShutterSoundEnabled(enabled: Boolean) {
+        if (_shutterSoundEnabled.value == enabled) return
+        _shutterSoundEnabled.value = enabled
+        viewModelScope.launch { prefsRepo.saveShutterSound(enabled) }
+    }
     fun toggleGalleryFrame() {
         _showGalleryFrame.value = !_showGalleryFrame.value
         viewModelScope.launch { prefsRepo.saveGalleryFrame(_showGalleryFrame.value) }
@@ -1297,6 +1309,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         _aspectRatio.value = AspectRatio.DEFAULT
         _outputResolution.value = OutputResolution.THREE_MEGAPIXEL
         _showGridLines.value = false
+        _shutterSoundEnabled.value = true
         _selfTimerMode.value = 0
         _flashMode.value = 0
         _showGalleryFrame.value = false
@@ -1308,6 +1321,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             prefsRepo.saveAspectRatio(AspectRatio.DEFAULT)
             prefsRepo.saveOutputResolution(OutputResolution.THREE_MEGAPIXEL)
             prefsRepo.saveShowGridLines(false)
+            prefsRepo.saveShutterSound(true)
             prefsRepo.saveSelfTimerMode(0)
             prefsRepo.saveFlashMode(0)
             prefsRepo.saveGalleryFrame(false)
@@ -1581,6 +1595,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun playShutterSound() {
+        if (!_shutterSoundEnabled.value) return
         val sound = shutterSound ?: MediaActionSound().also {
             try { it.load(MediaActionSound.SHUTTER_CLICK) } catch (e: Exception) { Log.e("CameraViewModel", "Error loading shutter sound", e) }
             shutterSound = it

@@ -64,8 +64,14 @@ class UserPreferencesRepository(private val context: Context) {
          * An id that no longer resolves is preserved verbatim instead of being
          * rewritten to the default: a look whose asset fails to load on one
          * launch must not silently erase the user's choice.
+         *
+         * The default is the neutral pass-through look. A new install opens
+         * ungraded, so the first photo is exactly what the sensor saw and
+         * every film look is a deliberate pick rather than the starting point.
+         * Only a missing value lands here — an existing selection is never
+         * rewritten to it.
          */
-        val DEFAULT_LOOK_ID: String = FilmPreset.WARM_PORTRAIT.profileId
+        val DEFAULT_LOOK_ID: String = FilmPreset.NORMAL.profileId
 
         /**
          * Upper bound for the legacy Film-Style scroll index. The grid picker
@@ -91,6 +97,7 @@ class UserPreferencesRepository(private val context: Context) {
         private val ACTIVE_LOOK = stringPreferencesKey("active_preset")
         private val FLASH_MODE = intPreferencesKey("flash_mode")
         private val SHOW_GRID_LINES = booleanPreferencesKey("show_grid_lines")
+        private val SHUTTER_SOUND = booleanPreferencesKey("shutter_sound")
         private val GALLERY_FRAME = booleanPreferencesKey("gallery_frame")
         private val SELF_TIMER_MODE = intPreferencesKey("self_timer_mode")
         private val DOUBLE_EXPOSURE = booleanPreferencesKey("double_exposure")
@@ -119,6 +126,8 @@ class UserPreferencesRepository(private val context: Context) {
         val activeLookId: String = DEFAULT_LOOK_ID,
         val flashMode: Int = 0,
         val showGridLines: Boolean = false,
+        /** Plays the system camera click on the shutter. On by default. */
+        val shutterSoundEnabled: Boolean = true,
         val showGalleryFrame: Boolean = false,
         val selfTimerMode: Int = 0,
         val doubleExposureActive: Boolean = false,
@@ -140,6 +149,7 @@ class UserPreferencesRepository(private val context: Context) {
             activeLookId = resolveLookId(prefs[ACTIVE_LOOK]),
             flashMode = prefs[FLASH_MODE] ?: 0,
             showGridLines = prefs[SHOW_GRID_LINES] ?: false,
+            shutterSoundEnabled = prefs[SHUTTER_SOUND] ?: true,
             showGalleryFrame = prefs[GALLERY_FRAME] ?: false,
             selfTimerMode = prefs[SELF_TIMER_MODE] ?: 0,
             doubleExposureActive = prefs[DOUBLE_EXPOSURE] ?: false,
@@ -181,6 +191,10 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun saveShowGridLines(enabled: Boolean) {
         context.settingsDataStore.edit { it[SHOW_GRID_LINES] = enabled }
+    }
+
+    suspend fun saveShutterSound(enabled: Boolean) {
+        context.settingsDataStore.edit { it[SHUTTER_SOUND] = enabled }
     }
 
     suspend fun saveGalleryFrame(enabled: Boolean) {

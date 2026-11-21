@@ -186,6 +186,34 @@ class PreviewSessionManager(
     }
 
     /**
+     * Points the already-bound preview use case at a different
+     * [Preview.SurfaceProvider] without tearing the camera session down.
+     *
+     * The look route (stock CameraX `PreviewView` ↔ the GL preview) only
+     * changes who displays the stream, not which lens or which use cases are
+     * bound. Routing that through the normal bind path meant `unbindAll()`
+     * plus the retry delays below, i.e. a visibly blank viewfinder for the
+     * whole session teardown. CameraX instead re-issues a [Preview.SurfaceRequest]
+     * to the replacement provider on the live session; both of this app's
+     * providers hold that request until their own surface is ready.
+     *
+     * @return true when a live preview accepted the new provider; false when
+     * nothing is bound, in which case the caller should let the normal bind
+     * path run (it is the one that opens the camera in the first place).
+     */
+    fun switchSurfaceProvider(surfaceProvider: Preview.SurfaceProvider): Boolean {
+        val preview = currentPreview ?: return false
+        return try {
+            // @UiThread by CameraX contract; every caller is a Compose effect.
+            preview.setSurfaceProvider(surfaceProvider)
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "switchSurfaceProvider failed", e)
+            false
+        }
+    }
+
+    /**
      * Picks the right `CameraSelector` to rebind the previously-attached
      * use cases on a failed bind. The two bind paths (`bindPreview` /
      * `bindDefaultCamera`) share this so they can't drift back into the

@@ -34,7 +34,7 @@
     <string name="splash_rationale_description">تم رفض الوصول إلى الكاميرا. اسمح به لمواصلة التصوير — أو فعّله في أي وقت من إعدادات النظام.</string>
     <string name="splash_privacy_note">دون إنترنت • بلا إعلانات • الصور تبقى على الجهاز</string>
     <string name="splash_feature_zoom">التأطير بصندوق الزوم</string>
-    <string name="splash_feature_film">13 مظهرًا سينمائيًا</string>
+    <string name="splash_feature_film">15 مظهرًا سينمائيًا</string>
     <string name="splash_feature_offline">يعمل دون اتصال تمامًا</string>
     <string name="enable_camera">تفعيل الكاميرا</string>
     <string name="splash_open_settings">فتح الإعدادات</string>
@@ -101,6 +101,8 @@
     <string name="viewfinder_section">محدد المنظر</string>
     <string name="grid_lines_label">خطوط الشبكة</string>
     <string name="grid_lines_subtitle">شبكة الأثلاث أثناء التأطير</string>
+    <string name="shutter_sound_label">صوت الغالق</string>
+    <string name="shutter_sound_subtitle">نقرة عند التقاط صورة</string>
     <string name="backdrop_blur_label">ضباب الخلفية</string>
     <string name="backdrop_blur_subtitle">زجاج مطفي خلف الفقاعة واللوحات</string>
     <string name="self_timer_label">مؤقت ذاتي</string>
@@ -195,6 +197,7 @@
     <string name="look_slider_film_curve">منحنى الفيلم</string>
     <string name="look_slider_contrast">التباين</string>
     <string name="look_slider_saturation">التشبع</string>
+    <string name="look_slider_vibrance">الحيوية</string>
     <string name="look_slider_highlight_rolloff">تدرّج الإبرازات</string>
     <string name="look_slider_fade">البهتان</string>
     <string name="look_slider_vignette">التظليل الحافي</string>

@@ -71,6 +71,7 @@ class LutPreviewRenderer(
     private var uFilmCurveLoc = 0
     private var uContrastLoc = 0
     private var uSaturationLoc = 0
+    private var uVibranceLoc = 0
     private var uBloomStrengthLoc = 0
     private var uFringingLoc = 0
     private var uShadowTintRLoc = 0
@@ -152,6 +153,7 @@ class LutPreviewRenderer(
     @Volatile private var filmCurve = 0f
     @Volatile private var contrast = 1.0f
     @Volatile private var saturation = 1.0f
+    @Volatile private var vibrance = 0f
     @Volatile private var bloomStrength = 0f
     @Volatile private var fringing = 0f
     @Volatile private var shadowTintR = 0f
@@ -229,6 +231,7 @@ class LutPreviewRenderer(
         filmCurve = params.filmCurve
         contrast = params.contrast
         saturation = params.saturation
+        vibrance = params.vibrance
         bloomStrength = params.bloom
         fringing = params.fringing
         shadowTintR = params.shadowTintR
@@ -400,6 +403,7 @@ class LutPreviewRenderer(
         uFilmCurveLoc = GLES20.glGetUniformLocation(program, "uFilmCurve")
         uContrastLoc = GLES20.glGetUniformLocation(program, "uContrast")
         uSaturationLoc = GLES20.glGetUniformLocation(program, "uSaturation")
+        uVibranceLoc = GLES20.glGetUniformLocation(program, "uVibrance")
         uBloomStrengthLoc = GLES20.glGetUniformLocation(program, "uBloomStrength")
         uFringingLoc = GLES20.glGetUniformLocation(program, "uFringing")
         uShadowTintRLoc = GLES20.glGetUniformLocation(program, "uShadowTintR")
@@ -603,6 +607,7 @@ class LutPreviewRenderer(
         GLES20.glUniform1f(uFilmCurveLoc, filmCurve)
         GLES20.glUniform1f(uContrastLoc, contrast)
         GLES20.glUniform1f(uSaturationLoc, saturation)
+        GLES20.glUniform1f(uVibranceLoc, vibrance)
         GLES20.glUniform1f(uBloomStrengthLoc, bloomStrength)
         GLES20.glUniform1f(uFringingLoc, fringing)
         GLES20.glUniform1f(uShadowTintRLoc, shadowTintR)
@@ -1218,6 +1223,7 @@ class LutPreviewRenderer(
             uniform float uFilmCurve;
             uniform float uContrast;
             uniform float uSaturation;
+            uniform float uVibrance;
             uniform float uBloomStrength;
             uniform float uFringing;
             uniform float uShadowTintR;
@@ -1504,6 +1510,21 @@ class LutPreviewRenderer(
                     c.g = lumaCS + (c.g - lumaCS) * uSaturation;
                     c.b = lumaCS + (c.b - lumaCS) * uSaturation;
                 }
+                // ── 7.5. Vibrance (skin-protecting saturation) ──
+                // Saturation weighted by inverse saturation: muted greens
+                // and pastels gain richness while skin and primaries barely
+                // move. Same formula as RetroFilter, so the viewfinder and
+                // the saved JPEG agree.
+                if (uVibrance > 0.0) {
+                    float lumaV = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+                    float satV = clamp(max(max(c.r, c.g), c.b) - min(min(c.r, c.g), c.b), 0.0, 1.0);
+                    float vk = uVibrance * (1.0 - satV);
+                    if (vk > 0.0) {
+                        c.r = lumaV + (c.r - lumaV) * (1.0 + vk);
+                        c.g = lumaV + (c.g - lumaV) * (1.0 + vk);
+                        c.b = lumaV + (c.b - lumaV) * (1.0 + vk);
+                    }
+                }
                 c = clamp(c, 0.0, 1.0);
 
                 // ── 8. Split Toning ──
@@ -1660,6 +1681,7 @@ class LutPreviewRenderer(
             uniform float uFilmCurve;
             uniform float uContrast;
             uniform float uSaturation;
+            uniform float uVibrance;
             uniform float uBloomStrength;
             uniform float uFringing;
             uniform float uShadowTintR;
@@ -1941,6 +1963,21 @@ class LutPreviewRenderer(
                     c.r = lumaCS + (c.r - lumaCS) * uSaturation;
                     c.g = lumaCS + (c.g - lumaCS) * uSaturation;
                     c.b = lumaCS + (c.b - lumaCS) * uSaturation;
+                }
+                // ── 7.5. Vibrance (skin-protecting saturation) ──
+                // Saturation weighted by inverse saturation: muted greens
+                // and pastels gain richness while skin and primaries barely
+                // move. Same formula as RetroFilter, so the viewfinder and
+                // the saved JPEG agree.
+                if (uVibrance > 0.0) {
+                    float lumaV = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+                    float satV = clamp(max(max(c.r, c.g), c.b) - min(min(c.r, c.g), c.b), 0.0, 1.0);
+                    float vk = uVibrance * (1.0 - satV);
+                    if (vk > 0.0) {
+                        c.r = lumaV + (c.r - lumaV) * (1.0 + vk);
+                        c.g = lumaV + (c.g - lumaV) * (1.0 + vk);
+                        c.b = lumaV + (c.b - lumaV) * (1.0 + vk);
+                    }
                 }
                 c = clamp(c, 0.0, 1.0);
 

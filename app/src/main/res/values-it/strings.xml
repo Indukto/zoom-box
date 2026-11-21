@@ -34,7 +34,7 @@
     <string name="splash_rationale_description">L’accesso alla fotocamera è stato negato. Concedilo per continuare a scattare — oppure attivalo quando vuoi nelle impostazioni di sistema.</string>
     <string name="splash_privacy_note">Offline • Senza pubblicità • Le foto restano sul dispositivo</string>
     <string name="splash_feature_zoom">Inquadratura con Zoom Box</string>
-    <string name="splash_feature_film">13 look pellicola</string>
+    <string name="splash_feature_film">15 look pellicola</string>
     <string name="splash_feature_offline">Completamente offline</string>
     <string name="enable_camera">ATTIVA FOTOCAMERA</string>
     <string name="splash_open_settings">APRI IMPOSTAZIONI</string>
@@ -101,6 +101,8 @@
     <string name="viewfinder_section">MIRINO</string>
     <string name="grid_lines_label">Linee griglia</string>
     <string name="grid_lines_subtitle">Griglia dei terzi durante l’inquadratura</string>
+    <string name="shutter_sound_label">Suono dell\'otturatore</string>
+    <string name="shutter_sound_subtitle">Clic allo scatto della foto</string>
     <string name="backdrop_blur_label">Sfocatura dello sfondo</string>
     <string name="backdrop_blur_subtitle">Vetro smerigliato dietro la bolla e i pannelli</string>
     <string name="self_timer_label">Autoscatto</string>
@@ -195,6 +197,7 @@
     <string name="look_slider_film_curve">Curva pellicola</string>
     <string name="look_slider_contrast">Contrasto</string>
     <string name="look_slider_saturation">Saturazione</string>
+    <string name="look_slider_vibrance">Vibrance</string>
     <string name="look_slider_highlight_rolloff">Transizione delle alte luci</string>
     <string name="look_slider_fade">Sbiadito</string>
     <string name="look_slider_vignette">Vignettatura</string>

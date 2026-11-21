@@ -34,7 +34,7 @@
     <string name="splash_rationale_description">カメラへのアクセスが拒否されました。撮影を続けるには許可してください — システム設定からいつでも有効にできます。</string>
     <string name="splash_privacy_note">オフライン • 広告なし • 写真は端末内に保存</string>
     <string name="splash_feature_zoom">ズームボックスのフレーミング</string>
-    <string name="splash_feature_film">13種のフィルムルック</string>
+    <string name="splash_feature_film">15種のフィルムルック</string>
     <string name="splash_feature_offline">完全オフライン</string>
     <string name="enable_camera">カメラを有効化</string>
     <string name="splash_open_settings">設定を開く</string>
@@ -101,6 +101,8 @@
     <string name="viewfinder_section">ファインダー</string>
     <string name="grid_lines_label">グリッド線</string>
     <string name="grid_lines_subtitle">構図時の三分割オーバーレイ</string>
+    <string name="shutter_sound_label">シャッター音</string>
+    <string name="shutter_sound_subtitle">撮影時にクリック音を鳴らす</string>
     <string name="backdrop_blur_label">背景ぼかし</string>
     <string name="backdrop_blur_subtitle">バブルとパネルの背後のフロストガラス</string>
     <string name="self_timer_label">セルフタイマー</string>
@@ -195,6 +197,7 @@
     <string name="look_slider_film_curve">フィルムカーブ</string>
     <string name="look_slider_contrast">コントラスト</string>
     <string name="look_slider_saturation">彩度</string>
+    <string name="look_slider_vibrance">自然な彩度</string>
     <string name="look_slider_highlight_rolloff">ハイライトのロールオフ</string>
     <string name="look_slider_fade">フェード</string>
     <string name="look_slider_vignette">ビネット</string>

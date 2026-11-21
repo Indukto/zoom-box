@@ -36,6 +36,7 @@ object CameraProfileWriter {
         put("filmCurve", look.filmCurve.toDouble())
         put("contrast", look.contrast.toDouble())
         put("saturation", look.saturation.toDouble())
+        put("vibrance", look.vibrance.toDouble())
         put("bloom", look.bloom.toDouble())
         put("fringing", look.fringing.toDouble())
         put("halationStrength", look.halationStrength.toDouble())

@@ -395,6 +395,13 @@ internal fun LookEditorPanel(
                             onValueChange = { onLookChange(look.copy(saturation = it)) }
                         )
                         LookSliderRow(
+                            label = stringResource(R.string.look_slider_vibrance),
+                            value = look.vibrance,
+                            range = 0f..1f,
+                            testTag = "look_slider_vibrance",
+                            onValueChange = { onLookChange(look.copy(vibrance = it)) }
+                        )
+                        LookSliderRow(
                             label = stringResource(R.string.look_slider_highlight_rolloff),
                             value = look.highlightRolloff,
                             range = 0f..1f,

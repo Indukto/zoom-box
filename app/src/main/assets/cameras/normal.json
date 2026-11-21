@@ -1,6 +1,6 @@
 {
   "id": "normal",
-  "displayName": "Normal",
+  "displayName": "Standard",
   "category": "pass-through",
   "look": {
     "lutPath": "",

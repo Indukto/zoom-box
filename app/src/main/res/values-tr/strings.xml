@@ -34,7 +34,7 @@
     <string name="splash_rationale_description">Kamera erişimi reddedildi. Çekime devam etmek için izin verin — veya istediğiniz zaman sistem Ayarlarından etkinleştirin.</string>
     <string name="splash_privacy_note">Çevrimdışı • Reklam yok • Fotoğraflar cihazda kalır</string>
     <string name="splash_feature_zoom">Zoom Kutusu ile kadraj</string>
-    <string name="splash_feature_film">13 film görünümü</string>
+    <string name="splash_feature_film">15 film görünümü</string>
     <string name="splash_feature_offline">Tamamen çevrimdışı</string>
     <string name="enable_camera">KAMERAYI ETKİNLEŞTİR</string>
     <string name="splash_open_settings">AYARLARI AÇ</string>
@@ -101,6 +101,8 @@
     <string name="viewfinder_section">VİZÖR</string>
     <string name="grid_lines_label">Izgara çizgileri</string>
     <string name="grid_lines_subtitle">Kadrajlarken üçte bir çizgileri</string>
+    <string name="shutter_sound_label">Deklanşör sesi</string>
+    <string name="shutter_sound_subtitle">Fotoğraf çekildiğinde tıklama sesi</string>
     <string name="backdrop_blur_label">Arka plan bulanıklığı</string>
     <string name="backdrop_blur_subtitle">Baloncuk ve panellerin arkasında buzlu cam</string>
     <string name="self_timer_label">Özçekim zamanlayıcısı</string>
@@ -195,6 +197,7 @@
     <string name="look_slider_film_curve">Film eğrisi</string>
     <string name="look_slider_contrast">Kontrast</string>
     <string name="look_slider_saturation">Doygunluk</string>
+    <string name="look_slider_vibrance">Canlılık</string>
     <string name="look_slider_highlight_rolloff">Vurgu geçişi</string>
     <string name="look_slider_fade">Soldurma</string>
     <string name="look_slider_vignette">Vinyet</string>

@@ -34,7 +34,7 @@
     <string name="splash_rationale_description">कैमरा एक्सेस अस्वीकार कर दिया गया। शूटिंग जारी रखने के लिए अनुमति दें — या सिस्टम सेटिंग में कभी भी चालू करें।</string>
     <string name="splash_privacy_note">ऑफ़लाइन • कोई विज्ञापन नहीं • तस्वीरें डिवाइस पर रहती हैं</string>
     <string name="splash_feature_zoom">ज़ूम बॉक्स फ्रेमिंग</string>
-    <string name="splash_feature_film">13 फ़िल्म लुक</string>
+    <string name="splash_feature_film">15 फ़िल्म लुक</string>
     <string name="splash_feature_offline">पूरी तरह ऑफ़लाइन</string>
     <string name="enable_camera">कैमरा चालू करें</string>
     <string name="splash_open_settings">सेटिंग खोलें</string>
@@ -101,6 +101,8 @@
     <string name="viewfinder_section">व्यूफाइंडर</string>
     <string name="grid_lines_label">ग्रिड लाइनें</string>
     <string name="grid_lines_subtitle">फ्रेमिंग के समय थर्ड-रूल ओवरले</string>
+    <string name="shutter_sound_label">शटर ध्वनि</string>
+    <string name="shutter_sound_subtitle">फ़ोटो लेते समय क्लिक</string>
     <string name="backdrop_blur_label">बैकग्राउंड ब्लर</string>
     <string name="backdrop_blur_subtitle">बुलबुले और पैनल के पीछे फ्रॉस्टेड ग्लास</string>
     <string name="self_timer_label">सेल्फ टाइमर</string>
@@ -195,6 +197,7 @@
     <string name="look_slider_film_curve">फ़िल्म वक्र</string>
     <string name="look_slider_contrast">कंट्रास्ट</string>
     <string name="look_slider_saturation">संतृप्ति</string>
+    <string name="look_slider_vibrance">वाइब्रेंस</string>
     <string name="look_slider_highlight_rolloff">हाइलाइट परिवर्तन</string>
     <string name="look_slider_fade">फ़ीका</string>
     <string name="look_slider_vignette">विग्नेट</string>

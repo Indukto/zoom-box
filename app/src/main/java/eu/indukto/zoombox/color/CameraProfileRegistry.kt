@@ -13,9 +13,9 @@ import eu.indukto.zoombox.FilmPreset
  *
  * Selection is by stable string id, not by enum instance: [catalog] is the
  * picker's data source and it can contain looks that have no [FilmPreset]
- * entry at all. The enum only contributes the picker *order* for the looks
- * that mirror it, plus a fallback profile for a look whose JSON file is
- * missing.
+ * entry at all. The picker *sequence* is curated in [BUNDLED_ORDER] (so
+ * enum-backed and JSON-only looks can interleave); the enum contributes the
+ * seed catalog and a fallback profile for a look whose JSON file is missing.
  *
  * The catalog is assembled once and cached, so saving or deleting a user look
  * stays invisible until [refresh] is called. That is deliberate: the picker,
@@ -34,21 +34,66 @@ class CameraProfileRegistry(
 
     companion object {
         /**
+         * The Film-Style picker's sequence, curated rather than alphabetical
+         * or enum-declaration based. Standard leads because it is the ungraded
+         * baseline and the look a fresh install opens on; then come the warm
+         * colour negatives, the punchy / experimental colour looks, instant,
+         * digital, and monochrome last. Related looks sit side by side so the
+         * grid reads as a spectrum instead of appearing shuffled.
+         *
+         * This covers enum-backed *and* JSON-only looks, which is why the two
+         * asset-only looks sit in the middle instead of being appended at the
+         * tail in id order. It is the single source of truth for the picker
+         * grid, the swipe cycle and the seed catalog; an id missing here (a
+         * look added later without an entry) sorts after the curated ones by
+         * id rather than disappearing.
+         */
+        private val BUNDLED_ORDER: List<String> = listOf(
+            "normal",
+            "warm_portrait",
+            "fxn_daily",
+            "golden_200",
+            "sunlit_spill",
+            "muted_meadow",
+            "moody",
+            "classic_slide",
+            "cross_process",
+            "vivid_cool_400",
+            "instant_classic",
+            "instant_vintage",
+            "ccd_digicam",
+            "monochrome_400",
+            "street_mono_400"
+        )
+
+        private val BUNDLED_RANK: Map<String, Int> =
+            BUNDLED_ORDER.withIndex().associate { (index, id) -> id to index }
+
+        /** Curated picker position for [id]; unlisted ids sort after these. */
+        private fun orderRank(id: String): Int = BUNDLED_RANK[id] ?: Int.MAX_VALUE
+
+        /**
          * The enum-backed half of the catalog, built without touching assets
          * so it is safe to call from any thread (the UI seeds its copy from
          * here so the picker is never momentarily empty) and free of Android
          * dependencies (so it stays unit-testable).
+         *
+         * Ordered by [BUNDLED_ORDER], not by enum declaration order: the seed
+         * already sits in the slots the asset-backed catalog will use, so the
+         * first frame does not visibly reshuffle when the scan lands.
          */
-        fun enumEntries(): List<LookEntry> = FilmPreset.entries.map { preset ->
-            val profile = preset.toCameraProfile()
-            LookEntry(
-                id = profile.id,
-                displayName = profile.displayName,
-                category = profile.category,
-                preset = preset,
-                profile = profile
-            )
-        }
+        fun enumEntries(): List<LookEntry> = FilmPreset.entries
+            .map { preset ->
+                val profile = preset.toCameraProfile()
+                LookEntry(
+                    id = profile.id,
+                    displayName = profile.displayName,
+                    category = profile.category,
+                    preset = preset,
+                    profile = profile
+                )
+            }
+            .sortedBy { orderRank(it.id) }
     }
 
     /** One immutable, internally consistent view of every look source. */
@@ -89,10 +134,10 @@ class CameraProfileRegistry(
     }
 
     /**
-     * Every selectable look, in a deterministic order: enum-backed looks
-     * first, in [FilmPreset.entries] order (so the bundled thirteen never
-     * move), then any JSON-only asset look sorted by id, then the user's own
-     * looks sorted by id.
+     * Every selectable look, in the curated [BUNDLED_ORDER] sequence: shipped
+     * looks first (enum-backed and JSON-only interleaved), then the user's own
+     * looks sorted by id. Bundled ids absent from [BUNDLED_ORDER] fall after
+     * the curated ones, sorted by id, so a forgotten entry is still listed.
      */
     fun catalog(): List<LookEntry> = snapshot().catalog
 
@@ -172,7 +217,7 @@ class CameraProfileRegistry(
     /**
      * Merges the enum order with every profile source. When a JSON file and
      * the enum both describe a look, the JSON parameters win (see
-     * [profileFor]) but the enum decides where the entry sits. A user file
+     * [profileFor]) but [BUNDLED_ORDER] decides where the entry sits. A user file
      * whose id matches a shipped look shadows that look's grade in place:
      * the entry keeps its bundled slot, order and preset so the picker never
      * grows a duplicate — editing a style edits it, and deleting the file
@@ -281,7 +326,12 @@ class CameraProfileRegistry(
             bundledIds = bundledIds,
             userIds = userIds,
             overriddenIds = overriddenIds,
-            catalog = byId.values.toList()
+            // Curated picker sequence for the shipped looks; the user's own
+            // looks stay after them sorted by id, so saving a look never
+            // inserts it into the middle of the shipped grid.
+            catalog = byId.values.filterNot { it.isUser }
+                .sortedWith(compareBy<LookEntry>({ orderRank(it.id) }, { it.id })) +
+                byId.values.filter { it.isUser }.sortedBy { it.id }
         )
     }
 

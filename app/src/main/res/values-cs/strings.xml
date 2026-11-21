@@ -34,7 +34,7 @@
     <string name="splash_rationale_description">Přístup k fotoaparátu byl odepřen. Povolte jej, abyste mohli dál fotit — nebo jej kdykoli zapněte v systémovém nastavení.</string>
     <string name="splash_privacy_note">Offline • Bez reklam • Fotky zůstávají v zařízení</string>
     <string name="splash_feature_zoom">Rámování se Zoom Boxem</string>
-    <string name="splash_feature_film">13 filmových stylů</string>
+    <string name="splash_feature_film">15 filmových stylů</string>
     <string name="splash_feature_offline">Zcela offline</string>
     <string name="enable_camera">POVOLIT FOTOAPARÁT</string>
     <string name="splash_open_settings">OTEVŘÍT NASTAVENÍ</string>
@@ -101,6 +101,8 @@
     <string name="viewfinder_section">HLEDÁČEK</string>
     <string name="grid_lines_label">Čáry mřížky</string>
     <string name="grid_lines_subtitle">Mřížka třetin při kompozici</string>
+    <string name="shutter_sound_label">Zvuk závěrky</string>
+    <string name="shutter_sound_subtitle">Kliknutí při pořízení fotografie</string>
     <string name="backdrop_blur_label">Rozostření pozadí</string>
     <string name="backdrop_blur_subtitle">Matné sklo za bublinou a panely</string>
     <string name="self_timer_label">Samospoušť</string>
@@ -195,6 +197,7 @@
     <string name="look_slider_film_curve">Filmová křivka</string>
     <string name="look_slider_contrast">Kontrast</string>
     <string name="look_slider_saturation">Sytost</string>
+    <string name="look_slider_vibrance">Vibrace</string>
     <string name="look_slider_highlight_rolloff">Přechod světel</string>
     <string name="look_slider_fade">Vyblednutí</string>
     <string name="look_slider_vignette">Vinětace</string>

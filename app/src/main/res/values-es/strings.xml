@@ -34,7 +34,7 @@
     <string name="splash_rationale_description">Se denegó el acceso a la cámara. Concédelo para seguir fotografiando — o actívalo cuando quieras en los ajustes del sistema.</string>
     <string name="splash_privacy_note">Sin conexión • Sin anuncios • Las fotos se quedan en el dispositivo</string>
     <string name="splash_feature_zoom">Encuadre con Zoom Box</string>
-    <string name="splash_feature_film">13 looks de película</string>
+    <string name="splash_feature_film">15 looks de película</string>
     <string name="splash_feature_offline">Totalmente sin conexión</string>
     <string name="enable_camera">ACTIVAR CÁMARA</string>
     <string name="splash_open_settings">ABRIR AJUSTES</string>
@@ -101,6 +101,8 @@
     <string name="viewfinder_section">VISOR</string>
     <string name="grid_lines_label">Líneas de cuadrícula</string>
     <string name="grid_lines_subtitle">Cuadrícula de tercios al encuadrar</string>
+    <string name="shutter_sound_label">Sonido del obturador</string>
+    <string name="shutter_sound_subtitle">Clic al hacer una foto</string>
     <string name="backdrop_blur_label">Desenfoque de fondo</string>
     <string name="backdrop_blur_subtitle">Cristal esmerilado detrás de la burbuja y los paneles</string>
     <string name="self_timer_label">Temporizador</string>
@@ -195,6 +197,7 @@
     <string name="look_slider_film_curve">Curva de película</string>
     <string name="look_slider_contrast">Contraste</string>
     <string name="look_slider_saturation">Saturación</string>
+    <string name="look_slider_vibrance">Intensidad</string>
     <string name="look_slider_highlight_rolloff">Transición de altas luces</string>
     <string name="look_slider_fade">Desvanecido</string>
     <string name="look_slider_vignette">Viñeta</string>

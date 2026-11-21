@@ -15,7 +15,6 @@ import android.net.Uri
 import android.provider.Settings
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.annotation.DrawableRes
@@ -133,6 +132,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import androidx.compose.ui.Alignment
@@ -189,7 +189,6 @@ import eu.indukto.zoombox.zoom.CaptureExtension
 import eu.indukto.zoombox.zoom.edgeLabelAnchor
 import eu.indukto.zoombox.zoom.focalLabelAnchor
 import eu.indukto.zoombox.color.CubeLut
-import eu.indukto.zoombox.color.LOOK_CROSSFADE_DURATION_MS
 import eu.indukto.zoombox.color.LookEntry
 import eu.indukto.zoombox.color.LookSwatch
 import eu.indukto.zoombox.color.profileId
@@ -2001,17 +2000,26 @@ private fun LiveViewfinderPreview(
     val previewRenderParams =
         viewModel.previewRenderParams(activeLookId, temperature, tint, exposure)
 
-    // The preview binds immediately, without waiting for persisted
-    // settings (cold-start): the pass-through start route is a stable
-    // CameraX surface, so the viewfinder is live in <1 s. When a graded
-    // persisted look arrives, useFilteredPreview flips and
-    // CameraPreviewView rebinds in place to the GL surface — the same
-    // path a manual pass-through ↔ graded look switch already uses.
+    // The preview does not wait for persisted settings (cold-start):
+    // CameraPreviewView opens the camera session on the GL surface as soon
+    // as its chain is up (~0.3 s), which is also the surface it keeps for
+    // the session — so a look switch never moves the stream to another
+    // surface (that move costs a capture-session rebuild, ~0.5 s of no
+    // frames). `useFilteredPreview` only has to force that route for a
+    // graded look when the GL chain is not up in time; the stock CameraX
+    // surface is the fallback in that window.
     //
-    // Graded → pass-through keeps the GL surface mounted for one crossfade
-    // window first, so the LUT mix can dissolve to ungraded on the GPU
-    // instead of snapping; only then does the route drop to the stable
-    // CameraX path. A look change inside the window cancels the drop.
+    // The route is one-way: once the GL surface has been used it stays for the
+    // rest of the session, including for the pass-through look. Dropping back
+    // to CameraX's stock PreviewView on NORMAL swapped the view under the
+    // camera and re-requested its surface, which is the black blink users saw
+    // right after switching to NORMAL (and again when leaving it, because the
+    // GL chain had to be torn down and rebuilt). The shader renders a
+    // pass-through snapshot — identity params, no LUT — exactly like the plain
+    // preview, so there is nothing to gain from swapping. The cold-start route
+    // stays stock CameraX until a graded look is needed, which keeps the
+    // startup surface race out of first launch.
+    //
     // While the editor is open the *draft* decides whether the GL surface is
     // needed: a params-only draft grades nothing but still has to be rendered
     // by the shader, and on the plain CameraX surface every slider would look
@@ -2025,14 +2033,8 @@ private fun LiveViewfinderPreview(
     val draftGraded by draftGradedFlow.collectAsState(initial = null)
     val settledFiltered = draftGraded ?: !viewModel.isPassThroughLook(activeLookId)
     var routeFiltered by remember { mutableStateOf(settledFiltered) }
-    val currentSettled by rememberUpdatedState(settledFiltered)
     LaunchedEffect(settledFiltered) {
-        if (settledFiltered) {
-            routeFiltered = true
-        } else {
-            delay(LOOK_CROSSFADE_DURATION_MS.toLong() + 50)
-            if (!currentSettled) routeFiltered = false
-        }
+        if (settledFiltered) routeFiltered = true
     }
     CameraPreviewView(
         modifier = Modifier
@@ -2330,7 +2332,9 @@ fun CameraActiveScreen(
         // design hit earlier. A rapid "next, next, next" sequence bumps
         // `toastEpoch` each time so the LaunchedEffect below restarts its
         // 900 ms delay cleanly.
-        var toastLookIdSnapshot by remember { mutableStateOf(FilmPreset.WARM_PORTRAIT.profileId) }
+        var toastLookIdSnapshot by remember {
+            mutableStateOf(UserPreferencesRepository.DEFAULT_LOOK_ID)
+        }
         var showToast by remember { mutableStateOf(false) }
         var toastEpoch by remember { mutableStateOf(0) }
 
@@ -3300,7 +3304,7 @@ internal fun FilmLooksPickerSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 // Capped so the sheet never covers the whole viewfinder. With
-                // fourteen tiles (thirteen looks + the create tile) the grid
+                // sixteen tiles (fifteen looks + the create tile) the grid
                 // scrolls, and the cap is what keeps that scroll inside a band
                 // the live preview stays visible above.
                 .heightIn(max = 430.dp)

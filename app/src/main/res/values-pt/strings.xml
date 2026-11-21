@@ -34,7 +34,7 @@
     <string name="splash_rationale_description">O acesso à câmera foi negado. Permita-o para continuar fotografando — ou ative-o quando quiser nos ajustes do sistema.</string>
     <string name="splash_privacy_note">Offline • Sem anúncios • As fotos ficam no dispositivo</string>
     <string name="splash_feature_zoom">Enquadramento com Zoom Box</string>
-    <string name="splash_feature_film">13 looks de filme</string>
+    <string name="splash_feature_film">15 looks de filme</string>
     <string name="splash_feature_offline">Totalmente offline</string>
     <string name="enable_camera">ATIVAR CÂMERA</string>
     <string name="splash_open_settings">ABRIR AJUSTES</string>
@@ -101,6 +101,8 @@
     <string name="viewfinder_section">VISOR</string>
     <string name="grid_lines_label">Linhas de grade</string>
     <string name="grid_lines_subtitle">Grade de terços ao enquadrar</string>
+    <string name="shutter_sound_label">Som do obturador</string>
+    <string name="shutter_sound_subtitle">Clique ao tirar uma foto</string>
     <string name="backdrop_blur_label">Desfoque de fundo</string>
     <string name="backdrop_blur_subtitle">Vidro fosco atrás da bolha e dos painéis</string>
     <string name="self_timer_label">Temporizador</string>
@@ -195,6 +197,7 @@
     <string name="look_slider_film_curve">Curva de filme</string>
     <string name="look_slider_contrast">Contraste</string>
     <string name="look_slider_saturation">Saturação</string>
+    <string name="look_slider_vibrance">Vibração</string>
     <string name="look_slider_highlight_rolloff">Transição de realces</string>
     <string name="look_slider_fade">Desbotado</string>
     <string name="look_slider_vignette">Vinheta</string>

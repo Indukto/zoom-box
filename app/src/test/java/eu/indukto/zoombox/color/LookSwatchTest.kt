@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Locks the picker cosmetics in [LookSwatch]: the thirteen bundled looks keep
+ * Locks the picker cosmetics in [LookSwatch]: the fifteen bundled looks keep
  * their hand-tuned colors, and any look id that is added later without a
  * hand-tuned entry still gets an opaque, stable, non-degenerate swatch.
  *

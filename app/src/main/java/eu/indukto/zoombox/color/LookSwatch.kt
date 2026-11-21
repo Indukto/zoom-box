@@ -15,7 +15,7 @@ import kotlin.math.abs
  * picture profile reads better than a weather symbol, and it renders the same
  * on every OEM font stack instead of depending on the device's emoji font.
  *
- * Hand-tuned values live in a table keyed by look id so the thirteen bundled
+ * Hand-tuned values live in a table keyed by look id so the bundled
  * looks keep the exact colors they shipped with. Any other id — a JSON-only
  * look added later — falls back to a *deterministic* swatch derived from the
  * id itself: the same look always renders the same color on every device and
@@ -60,7 +60,13 @@ object LookSwatch {
         // Slightly darker than the surrounding chrome so the "no grade"
         // chip reads as a deliberate preset on the picker bar instead of
         // visually disappearing into the dim chrome of the rest of the row.
-        "normal" to 0xFF9CA3AF.toInt()
+        "normal" to 0xFF9CA3AF.toInt(),
+        // Additional bundled looks authored from the Dazz measurement pass.
+        "classic_slide" to 0xFF4F5FA8.toInt(),
+        // FXN Daily: soft everyday-negative sage — warm enough to read as
+        // film next to the chrome, green enough to signal the "lush but
+        // honest greens" grade it carries.
+        "fxn_daily" to 0xFFA8B07E.toInt()
     )
 
     private val PRESET_ICONS: Map<String, Int> = mapOf(
@@ -76,7 +82,9 @@ object LookSwatch {
         "street_mono_400" to R.drawable.ic_camera_street_mono_400,
         "vivid_cool_400" to R.drawable.ic_camera_vivid_cool_400,
         "ccd_digicam" to R.drawable.ic_camera_ccd_digicam,
-        "normal" to R.drawable.ic_camera_normal
+        "normal" to R.drawable.ic_camera_normal,
+        "classic_slide" to R.drawable.ic_camera_classic_slide,
+        "fxn_daily" to R.drawable.ic_camera_fxn_daily
     )
 
     /** Opaque ARGB swatch for [id]; hand-tuned when known, derived otherwise. */

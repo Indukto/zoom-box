@@ -31,6 +31,16 @@ data class RetroRenderParams(
     val filmCurve: Float = 0f,
     val contrast: Float = 1.0f,
     val saturation: Float = 1.0f,
+    /**
+     * Vibrance in [0, 1]: saturation weighted by inverse saturation, so
+     * muted greens and pastels gain richness while already-saturated skin
+     * and primaries barely move. The Dazz-style answer to per-hue control
+     * without a baked LUT: FXN-R's everyday-negative read (lush but honest
+     * greens, glowing but unclipped skin) is saturation plus vibrance, not
+     * saturation alone. `0` skips the stage on every back-end, so existing
+     * looks stay pixel-identical.
+     */
+    val vibrance: Float = 0f,
     val bloom: Float = 0f,
     val fringing: Float = 0f,
     /**
@@ -131,7 +141,7 @@ data class RetroRenderParams(
         get() =
             temperature != 0f || tint != 0f || exposure != 0f ||
                 filmCurve > 0f ||
-                contrast != 1.0f || saturation != 1.0f ||
+                contrast != 1.0f || saturation != 1.0f || vibrance > 0f ||
                 bloom > 0f || fringing > 0f || halationStrength > 0f ||
                 shadowTintStrength > 0f || highlightTintStrength > 0f ||
                 softFocus > 0f || milkyMix > 0f ||
@@ -178,6 +188,7 @@ fun RetroRenderParams.lerp(to: RetroRenderParams, t: Float): RetroRenderParams {
         filmCurve = lerpFloat(filmCurve, to.filmCurve, k),
         contrast = lerpFloat(contrast, to.contrast, k),
         saturation = lerpFloat(saturation, to.saturation, k),
+        vibrance = lerpFloat(vibrance, to.vibrance, k),
         bloom = lerpFloat(bloom, to.bloom, k),
         fringing = lerpFloat(fringing, to.fringing, k),
         halationStrength = lerpFloat(halationStrength, to.halationStrength, k),
@@ -225,6 +236,7 @@ fun FilmPreset.toRetroRenderParams(
     filmCurve = defaultFilmCurve,
     contrast = defaultContrast,
     saturation = defaultSaturation,
+    vibrance = defaultVibrance,
     bloom = defaultBloom,
     fringing = defaultFringing,
     shadowTintR = this.shadowTintR,

@@ -705,5 +705,105 @@ class RetroFilterTest {
             assertTrue("lag-$lag y corr ${corr(0, lag)} must be ~0", kotlin.math.abs(corr(0, lag)) < 0.12)
         }
     }
+
+    // ── 13. Vibrance ────────────────────────────────────────────────────
+
+    @Test
+    fun `vibrance - muted tones gain saturation while primaries barely move`() {
+        // A muted sage (low saturation) and a pure red (full saturation)
+        // under the same vibrance: the sage must pick up chroma, the red
+        // must stay put — that asymmetry is the whole stage.
+        val w = 16
+        val h = 16
+        val sage = 0xFF8A9578.toInt()
+        val red = 0xFFFF0000.toInt()
+        fun satOf(argb: Int): Float {
+            val r = ((argb ushr 16) and 0xFF) / 255f
+            val g = ((argb ushr 8) and 0xFF) / 255f
+            val b = (argb and 0xFF) / 255f
+            return maxOf(r, g, b) - minOf(r, minOf(g, b))
+        }
+        fun graded(src: Int): Int = runBlocking {
+            bitmapOf(w, h, IntArray(w * h) { src }).applyRetroFilter(
+                RetroRenderParams(vibrance = 0.5f, vignette = 0f)
+            )
+        }.getPixel(0, 0)
+        val sageOut = graded(sage)
+        val redOut = graded(red)
+        assertTrue(
+            "muted sage must gain saturation (${satOf(sage)} -> ${satOf(sageOut)})",
+            satOf(sageOut) > satOf(sage) + 0.02f
+        )
+        assertTrue(
+            "pure red must barely move (${satOf(red)} -> ${satOf(redOut)})",
+            kotlin.math.abs(satOf(redOut) - satOf(red)) < 0.02f
+        )
+    }
+
+    @Test
+    fun `vibrance - zero strength leaves the image byte-identical`() {
+        val w = 48
+        val h = 32
+        val src = IntArray(w * h) { i ->
+            (0xFF shl 24) or ((i * 7) and 0xFF shl 16) or ((i * 13) and 0xFF shl 8) or ((i * 29) and 0xFF)
+        }
+        val off = pixelsOf(runBlocking { bitmapOf(w, h, src).applyRetroFilter(RetroRenderParams(vignette = 0f)) })
+        val zero = pixelsOf(
+            runBlocking {
+                bitmapOf(w, h, src).applyRetroFilter(
+                    RetroRenderParams(vibrance = 0f, vignette = 0f)
+                )
+            }
+        )
+        assertArrayEquals(off, zero)
+    }
+
+    @Test
+    fun `vibrance - every back-end carries the stage`() {
+        // The preview and the GPU still share this source verbatim; the CPU
+        // stage above is matched to it, and all three read the same knob.
+        assertTrue(LutPreviewRenderer.FRAG_SHADER.contains("uVibrance"))
+        assertTrue(LutPreviewRenderer.FRAG_SHADER_NO_3D.contains("uVibrance"))
+    }
+
+    // ── 14. Spatial fringing parity ─────────────────────────────────────
+
+    @Test
+    fun `fringing - red and blue shift from horizontal neighbours`() {
+        // Left half red, right half black: at the boundary the R tap reads
+        // across the edge, so fringed pixels must differ from the unfringed
+        // baseline — while deep-interior pixels, whose taps read a flat
+        // field, stay put.
+        val w = 64
+        val h = 16
+        val src = IntArray(w * h) { i ->
+            if (i % w < w / 2) 0xFFFF0000.toInt() else 0xFF000000.toInt()
+        }
+        val plain = pixelsOf(runBlocking {
+            bitmapOf(w, h, src).applyRetroFilter(RetroRenderParams(vignette = 0f))
+        })
+        val fringed = pixelsOf(runBlocking {
+            bitmapOf(w, h, src).applyRetroFilter(RetroRenderParams(vignette = 0f, fringing = 0.05f))
+        })
+        assertFalse("fringing must move boundary pixels", plain.contentEquals(fringed))
+        assertEquals(plain[8 * w + 4], fringed[8 * w + 4])
+        assertEquals(plain[8 * w + w - 5], fringed[8 * w + w - 5])
+    }
+
+    // ── 15. Float vignette ──────────────────────────────────────────────
+
+    @Test
+    fun `vignette - corner fade stays in float to the final write`() {
+        // Solid mid-gray 64x64: the corner's fade must match the float
+        // reference (85), not the old mid-pipe truncation (84).
+        val w = 64
+        val h = 64
+        val out = pixelsOf(runBlocking {
+            bitmapOf(w, h, solid(w, h, 0xFF808080.toInt())).applyRetroFilter(
+                RetroRenderParams(vignette = 1f)
+            )
+        })
+        assertEquals(85, out[0] and 0xFF)
+    }
 }
 

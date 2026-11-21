@@ -41,13 +41,34 @@ class CameraProfileRegistryTest {
     }
 
     @Test
-    fun `bundled catalog is the enum order with no duplicates`() {
+    fun `catalog follows the curated picker sequence`() {
+        // Standard first, then warm colour negatives, punchy colour, instant,
+        // digital, and monochrome last. The two JSON-only looks sit inside
+        // those groups rather than being appended by id at the tail.
+        val expected = listOf(
+            "normal",
+            "warm_portrait",
+            "fxn_daily",
+            "golden_200",
+            "sunlit_spill",
+            "muted_meadow",
+            "moody",
+            "classic_slide",
+            "cross_process",
+            "vivid_cool_400",
+            "instant_classic",
+            "instant_vintage",
+            "ccd_digicam",
+            "monochrome_400",
+            "street_mono_400"
+        )
         val catalog = registry.catalog()
 
-        assertEquals(
-            FilmPreset.entries.map { it.profileId },
-            catalog.map { it.id }
-        )
+        assertEquals(expected, catalog.map { it.id })
+        // Both look sources share the sequence: the enum owns thirteen slots
+        // and the JSON-only pair owns the other two.
+        assertEquals(13, catalog.count { it.preset != null })
+        assertEquals(2, catalog.count { it.preset == null })
         assertEquals(catalog.size, catalog.map { it.id }.toSet().size)
     }
 
@@ -151,11 +172,10 @@ class CameraProfileRegistryTest {
             store.save(userProfile("my_moody", "My Moody", RetroRenderParams(contrast = 1.3f)))
 
             val catalog = registryWith(dir).catalog()
-            val bundledIds = FilmPreset.entries.map { it.profileId }
 
-            // The shipped order must not shift: the picker grid and the persisted
-            // selection index both depend on the first thirteen slots.
-            assertEquals(bundledIds, catalog.take(bundledIds.size).map { it.id })
+            // A user-authored look is appended, never inserted: the shipped
+            // sequence is exactly the catalog without it.
+            assertEquals(registry.catalog().map { it.id }, catalog.dropLast(1).map { it.id })
             assertEquals("my_moody", catalog.last().id)
             assertTrue(catalog.last().isUser)
             assertEquals("My Moody", catalog.last().displayName)
