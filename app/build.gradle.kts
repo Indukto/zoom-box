@@ -12,8 +12,8 @@ android {
     applicationId = "eu.indukto.zoombox"
     minSdk = 29
     targetSdk = 36
-    versionCode = 7
-    versionName = "1.3.6"
+    versionCode = 8
+    versionName = "1.3.7"
   }
 
   // Release keystore credentials come from environment variables.
