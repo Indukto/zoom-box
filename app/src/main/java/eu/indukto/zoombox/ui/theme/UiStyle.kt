@@ -2,13 +2,11 @@ package eu.indukto.zoombox.ui.theme
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.dp
 import eu.indukto.zoombox.R
 
 /**
@@ -76,17 +74,6 @@ internal object UiChrome {
     /** Small control on a card or on the viewfinder: one step lighter than [surface]. */
     private val controlFill = FilmDarkColorScheme.surfaceContainerHighest
 
-    /**
-     * Hairline that gives a flat surface an edge. On black, a fill alone
-     * disappears; the outline is what makes the button readable. The alpha is
-     * set so the ring composites to at least 3:1 against both fills — see
-     * `UiStylePreferenceTest`.
-     */
-    val outline = FilmDarkColorScheme.outline.copy(alpha = 0.8f)
-
-    /** Ring for a selected surface: the amber accent at full strength. */
-    val outlineActive = FilmDarkColorScheme.primary
-
     /** Fill for a large card, or the amber container when active. */
     fun container(active: Boolean = false) =
         if (active) FilmDarkColorScheme.primaryContainer else surface
@@ -99,19 +86,13 @@ internal object UiChrome {
 }
 
 /**
- * Flat Material chrome: tonal fill plus a hairline ring. The ring is what
- * keeps a control readable on black or on a same-tone card, so every flat
- * surface shares this one definition instead of restating the widths.
+ * Flat Material chrome: a tonal fill and no border. The flat style carries
+ * state with the fill and the amber glyphs alone, so nothing draws a frame
+ * around a control or a card.
  */
 internal fun Modifier.materialChrome(
     shape: Shape,
-    fill: Color = UiChrome.control(),
-    active: Boolean = false
+    fill: Color = UiChrome.control()
 ): Modifier = this
     .clip(shape)
     .background(fill, shape)
-    .border(
-        width = if (active) 1.5.dp else 1.dp,
-        color = if (active) UiChrome.outlineActive else UiChrome.outline,
-        shape = shape
-    )

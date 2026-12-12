@@ -736,14 +736,17 @@ class PreviewSessionManager(
 
     /**
      * Binds the default front or back camera (fallback when no multi-camera setup).
+     *
+     * Returns the ImageCapture it actually bound: `takePicture()` on any other
+     * instance fails with "Not bound to a valid Camera", which is why the
+     * caller must keep the capture from the result, not one it made earlier.
      */
     suspend fun bindDefaultCamera(
         cameraProvider: ProcessCameraProvider,
         surfaceProvider: Preview.SurfaceProvider,
-        imageCapture: ImageCapture,
         isFrontCamera: Boolean,
         flashMode: Int = 0
-    ): Camera? {
+    ): BindResult? {
         val rotation = context.displayRotation
 
         val preview = Preview.Builder()
@@ -755,10 +758,17 @@ class PreviewSessionManager(
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
             .setTargetRotation(rotation)
             .apply {
-                when (flashMode) {
-                    0 -> setFlashMode(ImageCapture.FLASH_MODE_AUTO)
-                    1 -> setFlashMode(ImageCapture.FLASH_MODE_ON)
-                    else -> setFlashMode(ImageCapture.FLASH_MODE_OFF)
+                // The front camera has no LED. The screen flash lights the
+                // selfie, and FLASH_MODE_ON on a flash-less camera can fail
+                // the capture outright, so the LED stays off there.
+                if (isFrontCamera) {
+                    setFlashMode(ImageCapture.FLASH_MODE_OFF)
+                } else {
+                    when (flashMode) {
+                        0 -> setFlashMode(ImageCapture.FLASH_MODE_AUTO)
+                        1 -> setFlashMode(ImageCapture.FLASH_MODE_ON)
+                        else -> setFlashMode(ImageCapture.FLASH_MODE_OFF)
+                    }
                 }
             }
             .build()
@@ -801,7 +811,7 @@ class PreviewSessionManager(
                 currentLogicalCameraId = null
                 currentIsFrontCamera = isFrontCamera
                 Log.i("LensSwitch", "bindDefault OK | attempt=${index + 1}/${retryDelays.size} delay=${delayMs}ms")
-                return camera
+                return BindResult(camera, updatedImageCapture)
             } catch (e: CancellationException) {
                 // A preset/lens route change cancels the bind effect. Do not
                 // continue retrying against a surface that Compose is already
@@ -833,7 +843,7 @@ class PreviewSessionManager(
                 Log.w(TAG, "Recovered default-camera bind; previous use cases restored")
                 currentPreview = previousPreview
                 currentImageCapture = previousImageCapture
-                return restored
+                return BindResult(restored, previousImageCapture)
             } catch (e2: CancellationException) {
                 throw e2
             } catch (e2: Exception) {

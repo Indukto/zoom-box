@@ -55,7 +55,7 @@
 
 - **Zoom Box** — A live 4:3 overlay on the viewfinder that previews the final crop. Digital zoom (1×–3×) scales the box, so you frame *exactly* what gets saved.
 - **Multi-lens** — Ultra-wide, Primary (with digital zoom), and Tele. Digital zoom uses a center crop from the full sensor.
-- **Manual controls** — Exposure compensation (−3 to +3 EV in ⅒ stops), a color temperature/tint plot, flash modes, grid lines, and a self-timer (3/5/10 s).
+- **Manual controls** — Exposure compensation (−3 to +3 EV in ⅒ stops), a color temperature/tint plot, flash modes, grid lines, and a self-timer (3/5/10 s). The front camera has no LED, so it uses the screen as a flash; Auto uses the ambient light sensor.
 
 ### Film 
 

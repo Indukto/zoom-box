@@ -541,15 +541,16 @@ fun CameraPreviewView(
         var didBind = false
         try {
             if (isFrontCamera) {
-                val boundCam = previewManager.bindDefaultCamera(
+                val bound = previewManager.bindDefaultCamera(
                     cameraProvider = cp,
                     surfaceProvider = activeSurfaceProvider,
-                    imageCapture = imageCapture,
                     isFrontCamera = true,
                     flashMode = flashMode
                 )
-                camera = boundCam
-                activeImageCapture = imageCapture
+                camera = bound?.camera
+                // Keep the capture the manager bound: the shutter calls
+                // takePicture() on it, and an unbound instance cannot save.
+                if (bound != null) activeImageCapture = bound.imageCapture
             } else {
                 val catalog = catalogHolder.value ?: return@LaunchedEffect
                 val targetProfile = when (selectedLensRole) {
@@ -575,15 +576,14 @@ fun CameraPreviewView(
                     // PreviewSessionManager). Fall back to
                     // DEFAULT_BACK_CAMERA so the viewfinder is never
                     // empty.
-                    val boundCam = previewManager.bindDefaultCamera(
+                    val fallback = previewManager.bindDefaultCamera(
                         cameraProvider = cp,
                         surfaceProvider = activeSurfaceProvider,
-                        imageCapture = imageCapture,
                         isFrontCamera = false,
                         flashMode = flashMode
                     )
-                    camera = boundCam
-                    activeImageCapture = imageCapture
+                    camera = fallback?.camera
+                    if (fallback != null) activeImageCapture = fallback.imageCapture
                 } else {
                     camera = bound.camera
                     activeImageCapture = bound.imageCapture
@@ -663,15 +663,21 @@ fun CameraPreviewView(
     // and behaved differently per device — unsupported lenses and the RAW
     // Camera2 path only ever applied it once.
 
-    LaunchedEffect(flashMode, camera) {
+    LaunchedEffect(flashMode, camera, isFrontCamera, activeImageCapture) {
         // Still-photo flash only: never leave the torch (continuous LED) on.
         // FLASH_MODE_ON fires the LED at capture time; enableTorch(true)
         // would keep it lit like a flashlight the whole time mode ON is set.
         camera?.let { c -> try { c.cameraControl.enableTorch(false) } catch (e: Exception) {} }
-        activeImageCapture.flashMode = when (flashMode) {
-            0 -> ImageCapture.FLASH_MODE_AUTO
-            1 -> ImageCapture.FLASH_MODE_ON
-            else -> ImageCapture.FLASH_MODE_OFF
+        // The front camera has no LED. Its light comes from the screen flash,
+        // and FLASH_MODE_ON on a flash-less camera can fail the capture.
+        activeImageCapture.flashMode = if (isFrontCamera) {
+            ImageCapture.FLASH_MODE_OFF
+        } else {
+            when (flashMode) {
+                0 -> ImageCapture.FLASH_MODE_AUTO
+                1 -> ImageCapture.FLASH_MODE_ON
+                else -> ImageCapture.FLASH_MODE_OFF
+            }
         }
     }
 

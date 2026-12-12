@@ -88,6 +88,7 @@ import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import eu.indukto.zoombox.ui.theme.Inter
 import eu.indukto.zoombox.ui.theme.LocalUiStyle
+import eu.indukto.zoombox.ui.theme.materialChrome
 import eu.indukto.zoombox.ui.theme.UiChrome
 import eu.indukto.zoombox.ui.theme.UiStyle
 import java.io.File

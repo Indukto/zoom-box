@@ -212,6 +212,10 @@ import com.google.accompanist.permissions.shouldShowRationale
 import java.io.File
 
 private const val FLASH_BURST_DURATION_MS = 120L
+// Front-camera screen flash: let auto-exposure settle under the white screen,
+// then keep it lit while the sensor reads out.
+private const val SCREEN_FLASH_LEAD_MS = 300L
+private const val SCREEN_FLASH_HOLD_MS = 500L
 
 /**
  * Per-pointer state kept by the passive full-screen swipe overlay.
@@ -294,7 +298,7 @@ private fun auxGlassBorder(active: Boolean = false): Brush = Brush.linearGradien
 @Composable
 private fun Modifier.auxGlass(active: Boolean = false): Modifier =
     if (LocalUiStyle.current == UiStyle.MATERIAL) {
-        this.materialChrome(CircleShape, UiChrome.control(active), active)
+        this.materialChrome(CircleShape, UiChrome.control(active))
     } else {
         this
             .clip(CircleShape)
@@ -315,7 +319,7 @@ private fun Modifier.auxGlass(active: Boolean = false): Modifier =
 internal fun Modifier.deckGlass(active: Boolean = false): Modifier =
     if (LocalUiStyle.current == UiStyle.MATERIAL) {
         val shape = MaterialTheme.shapes.large
-        this.materialChrome(shape, UiChrome.control(active), active)
+        this.materialChrome(shape, UiChrome.control(active))
     } else {
         this
             .clip(RoundedCornerShape(14.dp))
@@ -1234,8 +1238,7 @@ internal fun MorphedPanelChrome(
             .clip(shape)
             .then(
                 if (expressive) {
-                    // Flat tonal card, one step above the black viewfinder,
-                    // with a hairline so the edge reads on black.
+                    // Flat tonal card, one step above the black viewfinder.
                     Modifier.materialChrome(shape, UiChrome.container())
                 } else {
                     Modifier
@@ -2422,6 +2425,15 @@ fun CameraActiveScreen(
     // leaf scopes instead (gesture code reads live .value, no subscription).
     val flashMode by viewModel.flashMode.collectAsState()
     val isFrontCamera by viewModel.isFrontCamera.collectAsState()
+    // Full-screen white illumination for the front camera. One state gates
+    // the shutter and shows the overlay.
+    var screenFlashActive by remember { mutableStateOf(false) }
+    // Auto only, and read only at capture time, so sensor updates do not
+    // recompose the screen. Unregister while the screen itself is lit so its
+    // light cannot leave Auto thinking the room is bright.
+    val ambientLuxState = rememberAmbientLuxState(
+        enabled = isFrontCamera && flashMode == 0 && !screenFlashActive
+    )
     val capturedPhotos by viewModel.capturedPhotos.collectAsState()
     val selectedPhoto by viewModel.selectedPhoto.collectAsState()
     val showGridLines by viewModel.showGridLines.collectAsState()
@@ -2647,7 +2659,11 @@ fun CameraActiveScreen(
             flashMode = flashMode,
             isFrontCamera = isFrontCamera,
             activeExtension = activeExtension,
-            isRawCapturing = isCapturing && rawModeEnabled,
+            // RAW drives the rear Camera2 path. Never keep it armed on the
+            // front camera: the persisted setting may still say on, and that
+            // would release the selfie preview and route the shot to a rear
+            // camera that is not bound.
+            isRawCapturing = isCapturing && rawModeEnabled && !isFrontCamera,
             previewPausedBase = previewPaused,
             photoViewerOpen = selectedPhoto != null,
             flingEnabled = selectedPhoto == null && !showExpSlider && !showTempSlider,
@@ -3017,21 +3033,26 @@ fun CameraActiveScreen(
         // remember used to drop the dialog on rotation).
         val pendingDelete by viewModel.pendingDelete.collectAsState()
 
-        // Lambda that executes the actual capture, extracted so timer can call it.
-        // `beginCapture()` is called immediately before the hardware call (NOT
-        // at the top of this lambda) so a missing `captureDevice` or null
-        // `currentLens` doesn't strand `captureInFlight` in the "pressed" state.
-        // `endCapture()` is called in the JPEG `onCaptureError` branch to
-        // release the press if CameraX reports a failure — the capture flow
-        // for the success path is covered by `processAndSavePhoto`'s top,
-        // which calls `endCapture()` the moment OnImageSavedCallback fires.
-        val doCapture: () -> Unit = {
+        // Lambda that executes the actual capture. `showFlashAnimation` is
+        // false when the front screen flash already lit the scene, so the
+        // small viewfinder burst does not flash twice. `beginCapture()` is
+        // called immediately before the hardware call (NOT at the top of this
+        // lambda) so a missing `captureDevice` or null `currentLens` doesn't
+        // strand `captureInFlight` in the "pressed" state. `endCapture()` is
+        // called in the JPEG `onCaptureError` branch to release the press if
+        // CameraX reports a failure — the capture flow for the success path is
+        // covered by `processAndSavePhoto`'s top, which calls `endCapture()`
+        // the moment OnImageSavedCallback fires.
+        val doCapture: (Boolean) -> Unit = { showFlashAnimation ->
             viewModel.playShutterSound()
-            flashFlashActive = true
+            if (showFlashAnimation) flashFlashActive = true
             val currentLens = viewModel.getCurrentLensProfile()
             val nativeFocalForCrop = if (selectedLensRole == LensRole.PRIMARY)
                 viewModel.lensCatalogResult?.primary?.equivFocalMm else null
-            if (rawModeEnabled && currentLens != null) {
+            // Selfies always use CameraX JPEG. A RAW route here would open
+            // the rear Camera2 device while the front camera is bound, so the
+            // shot would never reach the gallery.
+            if (rawModeEnabled && !isFrontCamera && currentLens != null) {
                 viewModel.beginCapture()
                 viewModel.captureAndSaveRaw(
                     context = context,
@@ -3081,6 +3102,42 @@ fun CameraActiveScreen(
             }
         }
 
+        // Front screen flash: full white screen, a short AE settle, capture,
+        // then hold the light while the sensor reads out. The rear camera and
+        // front Off use the normal viewfinder burst only.
+        val requestCapture: () -> Unit = capture@{
+            if (screenFlashActive) return@capture
+            val useScreenFlash = ScreenFlashPolicy.shouldUse(
+                isFrontCamera = isFrontCamera,
+                flashMode = flashMode,
+                ambientLux = ambientLuxState.value
+            )
+            if (!useScreenFlash) {
+                doCapture(true)
+                return@capture
+            }
+            screenFlashActive = true
+            coroutineScope.launch {
+                val activity = context.findActivity()
+                val oldBrightness = activity?.window?.attributes?.screenBrightness ?: -1f
+                fun applyBrightness(value: Float) {
+                    activity?.window?.let { window ->
+                        window.attributes = window.attributes.apply { screenBrightness = value }
+                    }
+                }
+                try {
+                    runCatching { applyBrightness(1f) }
+                    delay(SCREEN_FLASH_LEAD_MS.milliseconds)
+                    doCapture(false)
+                    delay(SCREEN_FLASH_HOLD_MS.milliseconds)
+                } finally {
+                    screenFlashActive = false
+                    // -1 restores the system brightness.
+                    runCatching { applyBrightness(oldBrightness) }
+                }
+            }
+        }
+
         // ── Volume-button shutter ───────────────────────────────────────
         // The hardware volume keys fire the shutter while the camera is the
         // active surface — the single most-requested camera-app affordance
@@ -3094,27 +3151,27 @@ fun CameraActiveScreen(
         // conditions as the on-screen shutter button (capture in flight,
         // countdown running, gallery open, settings open) so both entry
         // points can never disagree about when a shot is allowed.
-        // `currentDoCapture` is a rememberUpdatedState-stable read of the
+        // `currentRequestCapture` is a rememberUpdatedState-stable read of the
         // latest capture lambda: the Interceptor's lambda is created once per
         // composition of the `View` — WITHOUT the stable reference it would
-        // capture a stale `doCapture` closure (and stale flash/RAW state).
+        // capture a stale `requestCapture` closure (and stale flash/RAW state).
         // ── Volume-button shutter wiring ────────────────────────────────
         // The interceptor lambda is registered on the Activity (see
         // MainActivity.installVolumeShutterDispatcher) and consults LIVE
         // state at key-time via rememberUpdatedState: a stale closure would
-        // capture an old `doCapture` (and stale flash/RAW mode). Gated on the
-        // same conditions as the on-screen shutter button so both entry
+        // capture an old `requestCapture` (and stale flash/RAW mode). Gated on
+        // the same conditions as the on-screen shutter button so both entry
         // points can never disagree about when a shot is allowed.
-        val currentDoCapture by rememberUpdatedState(doCapture)
+        val currentRequestCapture by rememberUpdatedState(requestCapture)
         DisposableEffect(Unit) {
             val activity = context as? MainActivity
             if (activity != null) {
                 activity.installVolumeShutterDispatcher { _ ->
                     val cameraInteractive = selectedPhoto == null &&
                             !showExpSlider && !showTempSlider &&
-                            timerCountdown < 0
+                            timerCountdown < 0 && !screenFlashActive
                     if (cameraInteractive && !captureInFlight) {
-                        currentDoCapture()
+                        currentRequestCapture()
                     }
                     true // Consume volume keys while the camera is foreground.
                 }
@@ -3288,10 +3345,10 @@ fun CameraActiveScreen(
                         .border(4.dp, Color.White, CircleShape)
                         .padding(5.dp)
                         .testTag("shutter_button")
-                        .clickable(enabled = !captureInFlight && timerCountdown < 0) {
+                        .clickable(enabled = !captureInFlight && timerCountdown < 0 && !screenFlashActive) {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             if (selfTimerMode == 0) {
-                                doCapture()
+                                requestCapture()
                             } else {
                                 // Start countdown
                                 coroutineScope.launch {
@@ -3301,7 +3358,7 @@ fun CameraActiveScreen(
                                             kotlinx.coroutines.delay(1000.milliseconds)
                                             timerCountdown--
                                         }
-                                        doCapture()
+                                        requestCapture()
                                     } finally {
                                         // The shutter gate is `timerCountdown < 0`
                                         // (button + volume keys), but the countdown
@@ -3363,6 +3420,19 @@ fun CameraActiveScreen(
                     )
                 }
             }
+        }
+
+        // Front screen flash overlay. It covers the camera chrome but sits
+        // below the sheet, dialogs and look editor. The tap sink stops the
+        // white cover from pressing controls underneath.
+        if (screenFlashActive) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.White)
+                    .pointerInput(Unit) { detectTapGestures { } }
+                    .testTag("front_screen_flash")
+            )
         }
 
         // Preset Picker Bottom Sheet — 3-column liquid-glass grid.
