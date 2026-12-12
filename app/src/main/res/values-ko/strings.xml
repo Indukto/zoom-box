@@ -72,6 +72,11 @@
 
     <string name="close_settings_desc">설정 닫기</string>
     <string name="settings_subtitle">필름 룩, 구도 및 촬영</string>
+    <string name="ui_style_label">인터페이스 스타일</string>
+    <string name="ui_style_glass">글래스</string>
+    <string name="ui_style_material">Material</string>
+    <string name="ui_style_helper_glass">라이브 화면 위의 흐린 유리 컨트롤</string>
+    <string name="ui_style_helper_material">표현력 있는 형태의 평면 Material 컨트롤</string>
     <string name="capture_section">촬영</string>
     <string name="raw_format_label">RAW 형식</string>
     <string name="raw_format_subtitle">전문 편집용 미처리 센서 데이터 기록 (DNG)</string>

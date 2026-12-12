@@ -70,6 +70,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.indukto.zoombox.ui.theme.FilmDarkColorScheme
+import eu.indukto.zoombox.ui.theme.UiStyle
 import eu.indukto.zoombox.zoom.AspectRatio
 import eu.indukto.zoombox.zoom.CaptureExtension
 
@@ -141,6 +142,7 @@ private fun SettingsContent(
     val activeExtension by viewModel.activeExtension.collectAsState()
     val availableExtensions by viewModel.availableExtensions.collectAsState()
     val extensionsProbeDone by viewModel.extensionsProbeDone.collectAsState()
+    val uiStyle by viewModel.uiStyle.collectAsState()
 
     // Legal overlays (Privacy / Licenses) are rendered on top of the
     // settings page; null means none is open.
@@ -226,10 +228,29 @@ private fun SettingsContent(
             // navigationBarsPadding keeps the last card clear of the system
             // bar on edge-to-edge devices; no-op where insets are zero.
             LazyColumn(
-                modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .navigationBarsPadding()
+                    .testTag("settings_list"),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // ── INTERFACE STYLE ───────────────────────────────────────
+                // Same two names as the first-run tiles, so the setting reads
+                // the same at both entry points.
+                item {
+                    SectionHeader(text = stringResource(R.string.ui_style_label))
+                    SettingsCard {
+                        UiStyleBlock(
+                            selected = uiStyle,
+                            onSelect = { style ->
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                viewModel.setUiStyle(style)
+                            }
+                        )
+                    }
+                }
+
                 // ── CAPTURE ───────────────────────────────────────────────
                 item {
                     SectionHeader(text = stringResource(R.string.capture_section))
@@ -725,6 +746,55 @@ private fun SettingsInfoRow(
             .fillMaxWidth()
             .testTag(testTag)
     )
+}
+
+/**
+ * Camera chrome choice. Labels stay short ("Glass" / "Material") so both
+ * segments keep the same width, and the helper line describes the active one.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun UiStyleBlock(
+    selected: UiStyle,
+    onSelect: (UiStyle) -> Unit
+) {
+    val helper = stringResource(selected.helperRes)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(top = 8.dp, bottom = 8.dp)
+        ) {
+            UiStyle.entries.forEachIndexed { index, style ->
+                SegmentedButton(
+                    selected = style == selected,
+                    onClick = { if (style != selected) onSelect(style) },
+                    shape = SegmentedButtonDefaults.itemShape(
+                        index = index,
+                        count = UiStyle.entries.size
+                    ),
+                    label = {
+                        Text(
+                            text = stringResource(style.labelRes),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    },
+                    modifier = Modifier.testTag("ui_style_chip_${style.name}")
+                )
+            }
+        }
+        Text(
+            text = helper,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 8.dp)
+        )
+    }
 }
 
 /**

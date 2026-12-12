@@ -72,6 +72,11 @@
 
     <string name="close_settings_desc">Закрыть настройки</string>
     <string name="settings_subtitle">Образы, кадрирование и съёмка</string>
+    <string name="ui_style_label">Стиль интерфейса</string>
+    <string name="ui_style_glass">Стекло</string>
+    <string name="ui_style_material">Material</string>
+    <string name="ui_style_helper_glass">Размытые стеклянные элементы поверх живого изображения</string>
+    <string name="ui_style_helper_material">Плоские тональные элементы Material с выразительными формами</string>
     <string name="capture_section">СЪЁМКА</string>
     <string name="raw_format_label">Формат RAW</string>
     <string name="raw_format_subtitle">Снимайте необработанные данные сенсора для профи-редактирования (DNG)</string>

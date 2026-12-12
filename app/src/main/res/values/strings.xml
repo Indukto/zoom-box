@@ -32,7 +32,7 @@
     <string name="retro_camera_icon_desc">Retro Camera Icon</string>
     <string name="splash_title">ZOOM CAMERA</string>
     <string name="splash_tagline">RETRO FILM CAMERA</string>
-    <string name="splash_description">Frame with the Zoom Box, grade with 13 retro film looks, and shoot fully offline. Grant camera access to begin.</string>
+    <string name="splash_description">Frame with the Zoom Box, grade with 15 retro film looks, and shoot fully offline. Grant camera access to begin.</string>
     <string name="splash_rationale_description">Camera access was denied. Grant it to keep shooting — or enable it anytime in system Settings.</string>
     <string name="splash_privacy_note">Offline • No ads • Photos stay on device</string>
     <string name="splash_feature_zoom">Zoom Box framing</string>
@@ -79,6 +79,11 @@
     <!-- Settings -->
     <string name="close_settings_desc">Close settings</string>
     <string name="settings_subtitle">Film looks, framing &amp; capture</string>
+    <string name="ui_style_label">Interface style</string>
+    <string name="ui_style_glass">Glass</string>
+    <string name="ui_style_material">Material</string>
+    <string name="ui_style_helper_glass">Blurred glass controls over the live scene</string>
+    <string name="ui_style_helper_material">Flat tonal Material controls and bold shapes</string>
     <string name="capture_section">CAPTURE</string>
     <string name="raw_format_label">RAW Format</string>
     <string name="raw_format_subtitle">Capture unprocessed sensor data for professional editing (DNG)</string>

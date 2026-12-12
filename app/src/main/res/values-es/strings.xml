@@ -72,6 +72,11 @@
 
     <string name="close_settings_desc">Cerrar ajustes</string>
     <string name="settings_subtitle">Looks, encuadre y captura</string>
+    <string name="ui_style_label">Estilo de interfaz</string>
+    <string name="ui_style_glass">Cristal</string>
+    <string name="ui_style_material">Material</string>
+    <string name="ui_style_helper_glass">Controles de cristal difuminado sobre la escena en vivo</string>
+    <string name="ui_style_helper_material">Controles planos y tonales de Material con formas expresivas</string>
     <string name="capture_section">CAPTURA</string>
     <string name="raw_format_label">Formato RAW</string>
     <string name="raw_format_subtitle">Captura datos sin procesar del sensor para edición profesional (DNG)</string>

@@ -79,6 +79,11 @@
     <!-- Settings -->
     <string name="close_settings_desc">Fermer les paramètres</string>
     <string name="settings_subtitle">Looks, cadrage et capture</string>
+    <string name="ui_style_label">Style d’interface</string>
+    <string name="ui_style_glass">Verre</string>
+    <string name="ui_style_material">Material</string>
+    <string name="ui_style_helper_glass">Commandes en verre flouté sur la scène en direct</string>
+    <string name="ui_style_helper_material">Commandes plates et tonales Material aux formes expressives</string>
     <string name="capture_section">CAPTURE</string>
     <string name="raw_format_label">Format RAW</string>
     <string name="raw_format_subtitle">Capturez les données brutes du capteur pour la retouche pro (DNG)</string>

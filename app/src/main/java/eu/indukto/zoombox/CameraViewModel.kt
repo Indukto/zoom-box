@@ -43,6 +43,7 @@ import eu.indukto.zoombox.color.CameraProfile
 import eu.indukto.zoombox.color.UserLookStore
 import eu.indukto.zoombox.color.UserLutStore
 import eu.indukto.zoombox.color.profileId
+import eu.indukto.zoombox.ui.theme.UiStyle
 // The former standalone LutColorFilter class was removed when its trilinear
 // blend got inlined into applyRetroFilter's parallel chunks (one pixel pass total).
 import eu.indukto.zoombox.zoom.AspectRatio
@@ -69,9 +70,15 @@ import java.io.File
 import java.io.FileOutputStream
 import kotlin.time.Duration.Companion.milliseconds
 
-class CameraViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val prefsRepo = UserPreferencesRepository(application)
+class CameraViewModel @JvmOverloads constructor(
+    application: Application,
+    // Injectable so a JVM test can drive a private DataStore instead of the
+    // process-wide delegate that every Robolectric class shares. @JvmOverloads
+    // keeps the (Application) constructor that AndroidViewModelFactory reflects
+    // on for viewModel() / MainActivity; a plain default argument would erase it
+    // and crash the app at startup.
+    private val prefsRepo: UserPreferencesRepository = UserPreferencesRepository(application)
+) : AndroidViewModel(application) {
 
     // All gallery / MediaStore file mechanics (scan, save, delete, EXIF)
     // live in PhotoStore; the ViewModel keeps only the state-flow
@@ -379,6 +386,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     private val _showGalleryFrame = MutableStateFlow(false)
     val showGalleryFrame: StateFlow<Boolean> = _showGalleryFrame.asStateFlow()
 
+    // Chrome style for the camera controls (glass blur + rim vs flat tonal
+    // Material 3 surfaces). Defaults to the shipped glass; the Settings page
+    // switches it and the change applies on the next recomposition.
+    private val _uiStyle = MutableStateFlow(UiStyle.GLASS)
+    val uiStyle: StateFlow<UiStyle> = _uiStyle.asStateFlow()
+
     private val _aspectRatio = MutableStateFlow(AspectRatio.RATIO_4_3)
     val aspectRatio: StateFlow<AspectRatio> = _aspectRatio.asStateFlow()
 
@@ -450,6 +463,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     _showGridLines.value = saved.showGridLines
                     _shutterSoundEnabled.value = saved.shutterSoundEnabled
                     _showGalleryFrame.value = saved.showGalleryFrame
+                    _uiStyle.value = saved.uiStyle
                     _selfTimerMode.value = saved.selfTimerMode
                     _doubleExposureActive.value = saved.doubleExposureActive
                     _isFrontCamera.value = saved.isFrontCamera
@@ -1193,6 +1207,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         _showGalleryFrame.value = !_showGalleryFrame.value
         viewModelScope.launch { prefsRepo.saveGalleryFrame(_showGalleryFrame.value) }
     }
+
+    fun setUiStyle(style: UiStyle) {
+        _uiStyle.value = style
+        viewModelScope.launch { prefsRepo.saveUiStyle(style) }
+    }
     fun cycleSelfTimer() {
         _selfTimerMode.value = when (_selfTimerMode.value) { 0 -> 3; 3 -> 10; else -> 0 }
         viewModelScope.launch { prefsRepo.saveSelfTimerMode(_selfTimerMode.value) }
@@ -1299,12 +1318,18 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /**
-     * Restore every user-visible Settings page value to its factory default.
-     * Used by the Settings "Reset to defaults" row. Lens / preset / camera
-     * side (selectedLensRole, activePreset, isFrontCamera, film-strip scroll)
-     * is intentionally left alone — those are session state, not settings.
+     * Restore the capture and viewfinder settings to their factory defaults.
+     * Used by the Settings "Reset to defaults" row. The interface style is
+     * deliberately kept: the picker lives on the first-run setup screen, so
+     * resetting it here would leave no way to choose again. Lens / preset /
+     * camera side (selectedLensRole, activePreset, isFrontCamera, film-strip
+     * scroll) is also session state, not a setting.
+     *
+     * @return the coroutine that persists the new values, so a test can join
+     *   the nine-edit write chain instead of polling for it. UI callers ignore
+     *   the return value.
      */
-    fun resetSettingsToDefaults() {
+    fun resetSettingsToDefaults(): Job {
         _rawModeEnabled.value = false
         _aspectRatio.value = AspectRatio.DEFAULT
         _outputResolution.value = OutputResolution.THREE_MEGAPIXEL
@@ -1316,7 +1341,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         _activeExtension.value = CaptureExtension.NONE
         setDoubleExposureEnabled(false)
         clearDoubleExposureGhost()
-        viewModelScope.launch {
+        return viewModelScope.launch {
             prefsRepo.saveRawMode(false)
             prefsRepo.saveAspectRatio(AspectRatio.DEFAULT)
             prefsRepo.saveOutputResolution(OutputResolution.THREE_MEGAPIXEL)

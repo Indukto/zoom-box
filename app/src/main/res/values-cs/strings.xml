@@ -72,6 +72,11 @@
 
     <string name="close_settings_desc">Zavřít nastavení</string>
     <string name="settings_subtitle">Filmové vzhledy, kompozice a snímání</string>
+    <string name="ui_style_label">Styl rozhraní</string>
+    <string name="ui_style_glass">Sklo</string>
+    <string name="ui_style_material">Material</string>
+    <string name="ui_style_helper_glass">Rozmazané skleněné ovládání nad živým obrazem</string>
+    <string name="ui_style_helper_material">Ploché tónované ovládání Material s výraznými tvary</string>
     <string name="capture_section">SNÍMÁNÍ</string>
     <string name="raw_format_label">Formát RAW</string>
     <string name="raw_format_subtitle">Snímejte nezpracovaná data senzoru pro profesionální úpravy (DNG)</string>

@@ -3,6 +3,8 @@
 package eu.indukto.zoombox
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -10,6 +12,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import eu.indukto.zoombox.color.profileId
+import eu.indukto.zoombox.ui.theme.UiStyle
 import eu.indukto.zoombox.zoom.AspectRatio
 import eu.indukto.zoombox.zoom.CaptureExtension
 import eu.indukto.zoombox.zoom.LensRole
@@ -51,7 +54,12 @@ enum class OutputResolution(val inSampleSize: Int) {
     }
 }
 
-class UserPreferencesRepository(private val context: Context) {
+class UserPreferencesRepository(
+    context: Context,
+    // Injectable so a JVM test can own a private store. The production path
+    // still defaults to the process-wide `camera_settings` delegate.
+    private val dataStore: DataStore<Preferences> = context.settingsDataStore
+) {
 
     companion object {
         /**
@@ -113,6 +121,9 @@ class UserPreferencesRepository(private val context: Context) {
         private val FILM_STYLE_SCROLL_INDEX = intPreferencesKey("film_style_scroll_index")
         private val FILM_STYLE_SCROLL_OFFSET = intPreferencesKey("film_style_scroll_offset")
         private val OUTPUT_RESOLUTION = stringPreferencesKey("output_resolution")
+        // Chrome style for the camera controls: liquid glass (default) or flat
+        // Material 3 surfaces. Stored by enum name; unknown values fall back.
+        private val UI_STYLE = stringPreferencesKey("ui_style")
         // File names the user starred in the gallery. Stored by name (not
         // absolute path) so favorites survive reinstalls the same way the
         // public MediaStore mirror does.
@@ -137,10 +148,11 @@ class UserPreferencesRepository(private val context: Context) {
         val filmStyleScrollIndex: Int = 0,
         val filmStyleScrollOffset: Int = 0,
         val outputResolution: OutputResolution = OutputResolution.THREE_MEGAPIXEL,
+        val uiStyle: UiStyle = UiStyle.GLASS,
         val favoritePhotoNames: Set<String> = emptySet()
     )
 
-    val settingsFlow: Flow<Settings> = context.settingsDataStore.data.map { prefs ->
+    val settingsFlow: Flow<Settings> = dataStore.data.map { prefs ->
         Settings(
             rawModeEnabled = prefs[RAW_MODE] ?: false,
             aspectRatio = prefs[ASPECT_RATIO]?.let { name ->
@@ -169,56 +181,57 @@ class UserPreferencesRepository(private val context: Context) {
                 .coerceIn(0, MAX_LEGACY_SCROLL_INDEX),
             filmStyleScrollOffset = prefs[FILM_STYLE_SCROLL_OFFSET] ?: 0,
             outputResolution = OutputResolution.fromKey(prefs[OUTPUT_RESOLUTION]),
+            uiStyle = UiStyle.fromKey(prefs[UI_STYLE]),
             favoritePhotoNames = prefs[FAVORITE_PHOTOS] ?: emptySet()
         )
     }
 
     suspend fun saveRawMode(enabled: Boolean) {
-        context.settingsDataStore.edit { it[RAW_MODE] = enabled }
+        dataStore.edit { it[RAW_MODE] = enabled }
     }
 
     suspend fun saveAspectRatio(ratio: AspectRatio) {
-        context.settingsDataStore.edit { it[ASPECT_RATIO] = ratio.name }
+        dataStore.edit { it[ASPECT_RATIO] = ratio.name }
     }
 
     suspend fun saveActiveLookId(lookId: String) {
-        context.settingsDataStore.edit { it[ACTIVE_LOOK] = lookId }
+        dataStore.edit { it[ACTIVE_LOOK] = lookId }
     }
 
     suspend fun saveFlashMode(mode: Int) {
-        context.settingsDataStore.edit { it[FLASH_MODE] = mode }
+        dataStore.edit { it[FLASH_MODE] = mode }
     }
 
     suspend fun saveShowGridLines(enabled: Boolean) {
-        context.settingsDataStore.edit { it[SHOW_GRID_LINES] = enabled }
+        dataStore.edit { it[SHOW_GRID_LINES] = enabled }
     }
 
     suspend fun saveShutterSound(enabled: Boolean) {
-        context.settingsDataStore.edit { it[SHUTTER_SOUND] = enabled }
+        dataStore.edit { it[SHUTTER_SOUND] = enabled }
     }
 
     suspend fun saveGalleryFrame(enabled: Boolean) {
-        context.settingsDataStore.edit { it[GALLERY_FRAME] = enabled }
+        dataStore.edit { it[GALLERY_FRAME] = enabled }
     }
 
     suspend fun saveSelfTimerMode(mode: Int) {
-        context.settingsDataStore.edit { it[SELF_TIMER_MODE] = mode }
+        dataStore.edit { it[SELF_TIMER_MODE] = mode }
     }
 
     suspend fun saveDoubleExposure(enabled: Boolean) {
-        context.settingsDataStore.edit { it[DOUBLE_EXPOSURE] = enabled }
+        dataStore.edit { it[DOUBLE_EXPOSURE] = enabled }
     }
 
     suspend fun saveIsFrontCamera(isFront: Boolean) {
-        context.settingsDataStore.edit { it[IS_FRONT_CAMERA] = isFront }
+        dataStore.edit { it[IS_FRONT_CAMERA] = isFront }
     }
 
     suspend fun saveActiveExtension(ext: CaptureExtension) {
-        context.settingsDataStore.edit { it[ACTIVE_EXTENSION] = ext.name }
+        dataStore.edit { it[ACTIVE_EXTENSION] = ext.name }
     }
 
     suspend fun saveSelectedLensRole(role: LensRole) {
-        context.settingsDataStore.edit { it[SELECTED_LENS_ROLE] = role.name }
+        dataStore.edit { it[SELECTED_LENS_ROLE] = role.name }
     }
 
     /**
@@ -229,18 +242,22 @@ class UserPreferencesRepository(private val context: Context) {
      * at the saved item without artefacts.
      */
     suspend fun saveFilmStyleScrollPosition(index: Int, offset: Int) {
-        context.settingsDataStore.edit {
+        dataStore.edit {
             it[FILM_STYLE_SCROLL_INDEX] = index.coerceAtLeast(0)
             it[FILM_STYLE_SCROLL_OFFSET] = offset.coerceAtLeast(0)
         }
     }
 
     suspend fun saveOutputResolution(resolution: OutputResolution) {
-        context.settingsDataStore.edit { it[OUTPUT_RESOLUTION] = resolution.name }
+        dataStore.edit { it[OUTPUT_RESOLUTION] = resolution.name }
+    }
+
+    suspend fun saveUiStyle(style: UiStyle) {
+        dataStore.edit { it[UI_STYLE] = style.name }
     }
 
     suspend fun saveFavoritePhotoNames(names: Set<String>) {
-        context.settingsDataStore.edit { it[FAVORITE_PHOTOS] = names }
+        dataStore.edit { it[FAVORITE_PHOTOS] = names }
     }
 }
 

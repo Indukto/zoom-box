@@ -72,6 +72,11 @@
 
     <string name="close_settings_desc">إغلاق الإعدادات</string>
     <string name="settings_subtitle">أنماط الفيلم والتأطير والالتقاط</string>
+    <string name="ui_style_label">نمط الواجهة</string>
+    <string name="ui_style_glass">زجاج</string>
+    <string name="ui_style_material">Material</string>
+    <string name="ui_style_helper_glass">تحكم زجاجي ضبابي فوق المشهد المباشر</string>
+    <string name="ui_style_helper_material">تحكم مسطح بألوان Material وأشكال معبرة</string>
     <string name="capture_section">الالتقاط</string>
     <string name="raw_format_label">تنسيق RAW</string>
     <string name="raw_format_subtitle">التقط بيانات المستشعر الخام للتحرير الاحترافي (DNG)</string>

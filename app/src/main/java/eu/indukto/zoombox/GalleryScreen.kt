@@ -87,6 +87,9 @@ import androidx.core.content.FileProvider
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import eu.indukto.zoombox.ui.theme.Inter
+import eu.indukto.zoombox.ui.theme.LocalUiStyle
+import eu.indukto.zoombox.ui.theme.UiChrome
+import eu.indukto.zoombox.ui.theme.UiStyle
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -209,10 +212,21 @@ private val GalleryGlassBorder: Brush = Brush.linearGradient(
     end = Offset.Infinite
 )
 
-private fun Modifier.galleryGlass(): Modifier = this
-    .clip(RoundedCornerShape(26.dp))
-    .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(26.dp))
-    .liquidGlassRim(cornerRadius = 26.dp, fallbackBorder = GalleryGlassBorder)
+/**
+ * Filmstrip chrome. Liquid glass keeps the black fill + AGSL rim; Material 3
+ * Expressive swaps both for the same tonal container the camera deck uses,
+ * so the viewer and the viewfinder never mix two chrome languages.
+ */
+@Composable
+private fun Modifier.galleryGlass(): Modifier =
+    if (LocalUiStyle.current == UiStyle.MATERIAL) {
+        this.materialChrome(RoundedCornerShape(26.dp), UiChrome.container())
+    } else {
+        this
+            .clip(RoundedCornerShape(26.dp))
+            .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(26.dp))
+            .liquidGlassRim(cornerRadius = 26.dp, fallbackBorder = GalleryGlassBorder)
+    }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Redesigned viewer: counter/date header, EXIF chip, zoom, grid, selection
@@ -711,7 +725,7 @@ private fun GalleryFilmstrip(
 }
 
 @Composable
-private fun GalleryUndoBar(onUndo: () -> Unit) {
+internal fun GalleryUndoBar(onUndo: () -> Unit) {
     Box(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center

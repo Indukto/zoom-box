@@ -72,6 +72,11 @@
 
     <string name="close_settings_desc">Zamknij ustawienia</string>
     <string name="settings_subtitle">Style, kadrowanie i przechwytywanie</string>
+    <string name="ui_style_label">Styl interfejsu</string>
+    <string name="ui_style_glass">Szkło</string>
+    <string name="ui_style_material">Material</string>
+    <string name="ui_style_helper_glass">Rozmyte szklane elementy sterowania na żywym obrazie</string>
+    <string name="ui_style_helper_material">Płaskie tonalne elementy Material o wyrazistych kształtach</string>
     <string name="capture_section">PRZECHWYTYWANIE</string>
     <string name="raw_format_label">Format RAW</string>
     <string name="raw_format_subtitle">Zapisuj nieprzetworzone dane sensora do profesjonalnej edycji (DNG)</string>

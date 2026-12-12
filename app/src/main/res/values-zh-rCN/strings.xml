@@ -72,6 +72,11 @@
 
     <string name="close_settings_desc">关闭设置</string>
     <string name="settings_subtitle">胶片外观、构图与拍摄</string>
+    <string name="ui_style_label">界面样式</string>
+    <string name="ui_style_glass">玻璃</string>
+    <string name="ui_style_material">Material</string>
+    <string name="ui_style_helper_glass">实时画面上的磨砂玻璃控件</string>
+    <string name="ui_style_helper_material">采用表现力造型的平面 Material 控件</string>
     <string name="capture_section">拍摄</string>
     <string name="raw_format_label">RAW 格式</string>
     <string name="raw_format_subtitle">采集未处理的传感器数据以供专业编辑 (DNG)</string>

@@ -72,6 +72,11 @@
 
     <string name="close_settings_desc">सेटिंग्स बंद करें</string>
     <string name="settings_subtitle">फिल्म लुक, फ्रेमिंग और कैप्चर</string>
+    <string name="ui_style_label">इंटरफ़ेस शैली</string>
+    <string name="ui_style_glass">ग्लास</string>
+    <string name="ui_style_material">Material</string>
+    <string name="ui_style_helper_glass">लाइव दृश्य पर धुंधला ग्लास नियंत्रण</string>
+    <string name="ui_style_helper_material">अभिव्यक्तिपूर्ण आकृतियों वाले सपाट टोनल Material नियंत्रण</string>
     <string name="capture_section">कैप्चर</string>
     <string name="raw_format_label">RAW फॉर्मेट</string>
     <string name="raw_format_subtitle">प्रो एडिटिंग के लिए बिना प्रोसेस किया सेंसर डेटा लें (DNG)</string>

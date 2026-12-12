@@ -72,6 +72,11 @@
 
     <string name="close_settings_desc">設定を閉じる</string>
     <string name="settings_subtitle">フィルムルック、構図と撮影</string>
+    <string name="ui_style_label">インターフェーススタイル</string>
+    <string name="ui_style_glass">グラス</string>
+    <string name="ui_style_material">Material</string>
+    <string name="ui_style_helper_glass">ライブ映像の上にぼかしガラスのコントロール</string>
+    <string name="ui_style_helper_material">表現力豊かな形のフラットな Material コントロール</string>
     <string name="capture_section">撮影</string>
     <string name="raw_format_label">RAW形式</string>
     <string name="raw_format_subtitle">プロ編集用に未処理センサーデータを記録 (DNG)</string>

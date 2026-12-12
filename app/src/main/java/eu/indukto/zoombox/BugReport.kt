@@ -53,6 +53,7 @@ fun collectBugReportSnapshot(context: Context, viewModel: CameraViewModel): BugR
             ", zoom=${viewModel.digitalZoomRatio.value}x" +
             ", ~${viewModel.effectiveFocalLength.value}mm",
         "resolution=${viewModel.outputResolution.value}, aspect=${viewModel.aspectRatio.value}",
+        "ui=${viewModel.uiStyle.value}",
         "raw=${viewModel.rawModeEnabled.value} " +
             "(supported on this lens: ${viewModel.rawAvailableForCurrentLens.value})",
         "flash=${viewModel.flashMode.value}, timer=${viewModel.selfTimerMode.value}s",

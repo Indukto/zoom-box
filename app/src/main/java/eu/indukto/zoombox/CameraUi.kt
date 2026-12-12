@@ -24,6 +24,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.EaseInOutCubic
@@ -40,6 +41,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -69,8 +71,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -78,6 +80,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -115,6 +119,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Slider
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -149,6 +154,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -160,11 +166,17 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import eu.indukto.zoombox.ui.theme.Inter
+import eu.indukto.zoombox.ui.theme.LocalUiStyle
+import eu.indukto.zoombox.ui.theme.materialChrome
+import eu.indukto.zoombox.ui.theme.UiChrome
+import eu.indukto.zoombox.ui.theme.UiStyle
 import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -274,26 +286,47 @@ private fun auxGlassBorder(active: Boolean = false): Brush = Brush.linearGradien
     end = Offset.Zero
 )
 
-/** Shared glass-chrome modifier for the 45dp round aux buttons. */
-private fun Modifier.auxGlass(active: Boolean = false): Modifier = this
-    .clip(CircleShape)
-    .background(auxGlassBackground(active), CircleShape)
-    .liquidGlassRim(
-        cornerRadius = null,
-        rimColor = if (active) Color(0xFFFBBF24) else Color.White,
-        fallbackBorder = auxGlassBorder(active)
-    )
+/**
+ * Shared chrome modifier for the round aux buttons (40/56 dp). Liquid glass
+ * draws the bottom-right sheen + AGSL rim; Material 3 Expressive swaps both
+ * for a flat tonal container so the button reads as a Material surface.
+ */
+@Composable
+private fun Modifier.auxGlass(active: Boolean = false): Modifier =
+    if (LocalUiStyle.current == UiStyle.MATERIAL) {
+        this.materialChrome(CircleShape, UiChrome.control(active), active)
+    } else {
+        this
+            .clip(CircleShape)
+            .background(auxGlassBackground(active), CircleShape)
+            .liquidGlassRim(
+                cornerRadius = null,
+                rimColor = if (active) Color(0xFFFBBF24) else Color.White,
+                fallbackBorder = auxGlassBorder(active)
+            )
+    }
 
-/** Same liquid-glass chrome for the 14dp rounded bottom-deck tiles. */
-private fun Modifier.deckGlass(active: Boolean = false): Modifier = this
-    .clip(RoundedCornerShape(14.dp))
-    .background(deckGlassBackground(active), RoundedCornerShape(14.dp))
-    .liquidGlassRim(
-        cornerRadius = 14.dp,
-        rimColor = if (active) Color(0xFFFBBF24) else Color.White,
-        fallbackBorder = deckGlassBorder(active),
-        fallbackWidth = 1.25.dp
-    )
+/**
+ * Same chrome for the bottom-deck tiles. Material 3 Expressive uses the
+ * theme's large shape token (16 dp in the expressive scale) and keeps the
+ * artwork clipped inside a tonal card; glass keeps the 14 dp sheen + rim.
+ */
+@Composable
+internal fun Modifier.deckGlass(active: Boolean = false): Modifier =
+    if (LocalUiStyle.current == UiStyle.MATERIAL) {
+        val shape = MaterialTheme.shapes.large
+        this.materialChrome(shape, UiChrome.control(active), active)
+    } else {
+        this
+            .clip(RoundedCornerShape(14.dp))
+            .background(deckGlassBackground(active), RoundedCornerShape(14.dp))
+            .liquidGlassRim(
+                cornerRadius = 14.dp,
+                rimColor = if (active) Color(0xFFFBBF24) else Color.White,
+                fallbackBorder = deckGlassBorder(active),
+                fallbackWidth = 1.25.dp
+            )
+    }
 
 /**
  * Deck-tile glass fill, lit from the bottom-right like [auxGlassBackground]: the
@@ -700,8 +733,9 @@ private fun PresetButton(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
-    // Liquid-glass circle reusing the aux-button chrome: diagonal sheen +
-    // rim, amber glass when selected. 40 dp per the Figma preset ellipses.
+    // Circle reusing the aux-button chrome: glass sheen + rim, or a flat tonal
+    // fill in the expressive style; amber when selected. 40 dp per the Figma
+    // preset ellipses.
     Box(
         modifier = modifier
             .size(40.dp)
@@ -887,6 +921,7 @@ internal fun WhiteBalancePanel(
     onValueChange: (Float, Float) -> Unit,
     headerActions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {}
 ) {
+    val expressive = LocalUiStyle.current == UiStyle.MATERIAL
     Column(modifier = Modifier.fillMaxWidth()) {
         // Title row: "Color Balance" Inter Bold 14 white left, X right.
         Row(
@@ -919,7 +954,22 @@ internal fun WhiteBalancePanel(
                 modifier = Modifier
                     .width(166.dp)
                     .height(83.dp)
-                    .liquidGlassRim(cornerRadius = 7.dp, fallbackBorder = PanelGlassRim)
+                    .then(
+                        if (expressive) {
+                            // Flat plot well one tone below the panel card.
+                            Modifier
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(
+                                    UiChrome.lowest,
+                                    RoundedCornerShape(7.dp)
+                                )
+                        } else {
+                            Modifier.liquidGlassRim(
+                                cornerRadius = 7.dp,
+                                fallbackBorder = PanelGlassRim
+                            )
+                        }
+                    )
             )
 
             // 2×2 preset grid: Auto / Daylight / Tungsten / Shade.
@@ -1164,10 +1214,10 @@ private fun LiveExposurePanel(viewModel: CameraViewModel, hazeState: HazeState) 
 private enum class MorphMode { BUBBLE, COLOR, EXPOSURE }
 
 /**
- * Shared liquid-glass chrome (live-blurred fill + diagonal rim + padded
- * 300 dp slot) wrapped around both expanded panels. Keeping both panels
- * inside the same wrapper makes their visual weight match exactly so the
- * morph between them stays symmetric.
+ * Shared chrome (padded 300 dp slot) wrapped around both expanded panels.
+ * Liquid glass blurs the live preview and adds the diagonal rim; Material 3
+ * Expressive uses a flat tonal card. Keeping both panels inside one wrapper
+ * makes their visual weight match so the morph between them stays symmetric.
  *
  * 20 dp joins the one radius scale in the app: 28 dp sheets, 20 dp cards
  * (settings cards, zoom-box outline), 14 dp deck tiles, full pills.
@@ -1177,11 +1227,22 @@ internal fun MorphedPanelChrome(
     hazeState: HazeState,
     content: @Composable () -> Unit
 ) {
+    val expressive = LocalUiStyle.current == UiStyle.MATERIAL
+    val shape: Shape = if (expressive) MaterialTheme.shapes.extraLarge else RoundedCornerShape(20.dp)
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(20.dp))
-            .hazeEffect(state = hazeState, style = PanelHazeStyle)
-            .liquidGlassRim(cornerRadius = 20.dp, fallbackBorder = PanelGlassRim)
+            .clip(shape)
+            .then(
+                if (expressive) {
+                    // Flat tonal card, one step above the black viewfinder,
+                    // with a hairline so the edge reads on black.
+                    Modifier.materialChrome(shape, UiChrome.container())
+                } else {
+                    Modifier
+                        .hazeEffect(state = hazeState, style = PanelHazeStyle)
+                        .liquidGlassRim(cornerRadius = 20.dp, fallbackBorder = PanelGlassRim)
+                }
+            )
             .padding(horizontal = 18.dp, vertical = 14.dp)
             .width(300.dp)
     ) {
@@ -1217,7 +1278,7 @@ private fun MorphedPanelHeaderButton(
  * settings panels.
  */
 @Composable
-private fun FloatingBubbleRow(
+internal fun FloatingBubbleRow(
     effectiveFocalLength: Int,
     temperature: Float,
     tint: Float,
@@ -1230,26 +1291,39 @@ private fun FloatingBubbleRow(
     onLensClick: () -> Unit,
     onExposureClick: () -> Unit
 ) {
+    // Liquid glass blurs the live video and adds a hairline rim; Material 3
+    // Expressive drops both for a flat tonal surface with an expressive
+    // shape. The row keeps its exact size and padding in either style.
+    val expressive = LocalUiStyle.current == UiStyle.MATERIAL
+    val bubbleShape: Shape =
+        if (expressive) MaterialTheme.shapes.extraLarge else RoundedCornerShape(26.dp)
     Row(
         modifier = Modifier
-            // True backdrop blur over the live video (spec `bubble-surface`:
-            // black 20% + blur). Both preview paths composite in-window, so
-            // Haze samples the actual video frame. The hairline glass rim
-            // shares the bottom-right key light: hot bottom-right corner,
-            // quiet top-left.
-            .clip(RoundedCornerShape(26.dp))
-            .hazeEffect(state = hazeState, style = BubbleHazeStyle)
-            .liquidGlassRim(
-                cornerRadius = 26.dp,
-                fallbackBorder = Brush.linearGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.40f),
-                        Color.White.copy(alpha = 0.05f),
-                        Color.White.copy(alpha = 0.08f)
-                    ),
-                    start = Offset.Infinite,
-                    end = Offset.Zero
-                )
+            .clip(bubbleShape)
+            .then(
+                if (expressive) {
+                    Modifier.materialChrome(bubbleShape, UiChrome.container())
+                } else {
+                    // True backdrop blur over the live video (spec
+                    // `bubble-surface`: black 20% + blur). Both preview paths
+                    // composite in-window, so Haze samples the actual video
+                    // frame. The hairline glass rim shares the bottom-right
+                    // key light.
+                    Modifier
+                        .hazeEffect(state = hazeState, style = BubbleHazeStyle)
+                        .liquidGlassRim(
+                            cornerRadius = 26.dp,
+                            fallbackBorder = Brush.linearGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.40f),
+                                    Color.White.copy(alpha = 0.05f),
+                                    Color.White.copy(alpha = 0.08f)
+                                ),
+                                start = Offset.Infinite,
+                                end = Offset.Zero
+                            )
+                        )
+                }
             )
             .padding(horizontal = 12.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1266,16 +1340,13 @@ private fun FloatingBubbleRow(
                 modifier = Modifier.size(22.dp).rotate(controlAngle)
             )
         }
-        Box(
-            modifier = Modifier
-                // Spec `Rectangle 3`: 52.68px tall, full-pill radius 26px.
-                // Liquid glass: bottom-right sheen over the grey tint, falling
-                // off toward the top-left — same key light as the rest
-                // of the chrome. Subtle on purpose — the pill already floats
-                // on the blurred bubble, so it only needs an edge to read
-                // as glass.
-                .height(52.dp)
-                .clip(RoundedCornerShape(26.dp))
+        // Spec `Rectangle 3`: 52.68px tall, full-pill radius 26px. Glass gets
+        // the bottom-right sheen over the grey tint; the expressive style
+        // gets a flat container one tone above the bubble.
+        val pillChrome = if (expressive) {
+            Modifier.materialChrome(RoundedCornerShape(26.dp), UiChrome.control())
+        } else {
+            Modifier
                 .background(
                     brush = Brush.linearGradient(
                         colorStops = arrayOf(
@@ -1302,6 +1373,12 @@ private fun FloatingBubbleRow(
                         end = Offset.Zero
                     )
                 )
+        }
+        Box(
+            modifier = Modifier
+                .height(52.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .then(pillChrome)
                 .clickable(enabled = isLensSwitchEnabled) { onLensClick() }
                 .padding(horizontal = 16.dp)
                 .testTag("bubble_lens_button"),
@@ -1363,15 +1440,78 @@ private fun FloatingBubbleRow(
     }
 }
 
-@OptIn(ExperimentalPermissionsApi::class)
+/**
+ * Preset-change toast chip. Extracted from the camera screen so the Roborazzi
+ * suite can capture both chrome styles without a camera surface.
+ */
+@Composable
+internal fun LookToastChip(
+    lookId: String,
+    displayName: String
+) {
+    val expressive = LocalUiStyle.current == UiStyle.MATERIAL
+    val shape = RoundedCornerShape(24.dp)
+    Row(
+        modifier = Modifier
+            .then(
+                if (expressive) {
+                    Modifier.materialChrome(shape, UiChrome.container())
+                } else {
+                    Modifier
+                        .background(Color.Black.copy(alpha = 0.72f), shape)
+                        .border(1.dp, Color.White.copy(alpha = 0.18f), shape)
+                }
+            )
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Image(
+            painter = painterResource(filmPresetIcon(lookId)),
+            contentDescription = null,
+            modifier = Modifier.size(26.dp)
+        )
+        Text(
+            text = displayName,
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            fontSize = 14.sp,
+            fontFamily = Inter
+        )
+    }
+}
+
+/**
+ * Root camera screen. The chrome style is provided here, inside the screen,
+ * so the camera, settings, tutorial and gallery all read one local even when
+ * CameraUi is hosted outside MainActivity.
+ */
 @Composable
 fun CameraUi(
     viewModel: CameraViewModel = viewModel()
+) {
+    val uiStyle by viewModel.uiStyle.collectAsState()
+    androidx.compose.runtime.CompositionLocalProvider(LocalUiStyle provides uiStyle) {
+        CameraUiContent(viewModel)
+    }
+}
+
+@OptIn(ExperimentalPermissionsApi::class)
+@Composable
+private fun CameraUiContent(
+    viewModel: CameraViewModel
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
 
     var showSettingsPage by remember { mutableStateOf(false) }
+    // A permanent denial reports shouldShowRationale = false, which is the same
+    // value a never-asked install reports. Remember that a request actually
+    // happened so the setup screen can offer the system settings page instead
+    // of an Enable button that the OS silently ignores.
+    var cameraPermissionRequested by androidx.compose.runtime.saveable.rememberSaveable {
+        mutableStateOf(false)
+    }
 
     // Two-step gesture tutorial, sequential (ZoomBox first,
     // swipe-to-change-style second). Only shown on the very first app
@@ -1573,7 +1713,14 @@ fun CameraUi(
         } else {
             CameraPermissionOnboarding(
                 showRationale = cameraPermissionState.status.shouldShowRationale,
+                permissionRequested = cameraPermissionRequested,
+                selectedStyle = LocalUiStyle.current,
+                onSelectStyle = { style ->
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    viewModel.setUiStyle(style)
+                },
                 onRequestPermission = {
+                    cameraPermissionRequested = true
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     cameraPermissionState.launchPermissionRequest()
                 },
@@ -1595,26 +1742,178 @@ fun CameraUi(
     }
 }
 
+/**
+ * First-run style choice. Two equal tiles, so neither option reads as bigger
+ * than the other, and short names ("Glass" / "Material") fit on one line.
+ */
+@Composable
+private fun OnboardingStylePicker(
+    selected: UiStyle,
+    onSelect: (UiStyle) -> Unit
+) {
+    val typography = MaterialTheme.typography
+    val helper = stringResource(selected.helperRes)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = stringResource(R.string.ui_style_label),
+            style = typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+            letterSpacing = 2.sp
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            UiStyle.entries.forEach { style ->
+                UiStyleOption(
+                    label = stringResource(style.labelRes),
+                    icon = when (style) {
+                        UiStyle.GLASS -> Icons.Rounded.BlurOn
+                        UiStyle.MATERIAL -> Icons.Rounded.AutoAwesome
+                    },
+                    selected = style == selected,
+                    onClick = { if (style != selected) onSelect(style) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("ui_style_chip_${style.name}")
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = helper,
+            style = typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            // Two lines are reserved so a longer helper cannot move the tiles
+            // when the selection changes.
+            modifier = Modifier.heightIn(min = 34.dp)
+        )
+    }
+}
+
+/**
+ * One style tile: tonal fill, an icon in a soft capsule, the short name and a
+ * check mark when active. The caller weights both tiles equally.
+ */
+@Composable
+private fun UiStyleOption(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(20.dp)
+    val container by animateColorAsState(
+        targetValue = if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
+        label = "ui_style_container"
+    )
+    val content by animateColorAsState(
+        targetValue = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+        label = "ui_style_content"
+    )
+    Surface(
+        // `selectable` gives the tile the radio-button role, so a screen
+        // reader announces which style is active. The outer clip keeps the
+        // ripple inside the rounded shape.
+        modifier = modifier
+            .heightIn(min = 88.dp)
+            .clip(shape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        shape = shape,
+        color = container,
+        contentColor = content,
+        border = BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) colorScheme.primary else colorScheme.outlineVariant
+        )
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            // No fixed height: a large font scale grows the tile instead of
+            // clipping the name.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .background(content.copy(alpha = 0.14f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = content,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+            }
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = content,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                        .size(16.dp)
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun CameraPermissionOnboarding(
     showRationale: Boolean = false,
+    permissionRequested: Boolean = false,
+    selectedStyle: UiStyle = UiStyle.GLASS,
+    onSelectStyle: (UiStyle) -> Unit = {},
     onRequestPermission: () -> Unit,
     onOpenSettings: () -> Unit = {}
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
+    // Denied with no rationale left: another request is ignored by the OS, so
+    // the primary action must go to the app's system settings page instead.
+    val openSettingsOnly = permissionRequested && !showRationale
 
     // ── Staggered entrance animation ──────────────────────────────────────
-    val infiniteTransition = rememberInfiniteTransition(label = "splash_pulse")
-    val iconPulse by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.06f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1800, easing = EaseInOutCubic),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "icon_pulse"
-    )
+    // The pulse is skipped in inspection mode (previews and the deterministic
+    // setup screenshot), where an infinite animation would depend on capture
+    // timing.
+    val iconPulse: Float = if (LocalInspectionMode.current) {
+        1f
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "splash_pulse")
+        val pulse by infiniteTransition.animateFloat(
+            initialValue = 1f,
+            targetValue = 1.06f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1800, easing = EaseInOutCubic),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "icon_pulse"
+        )
+        pulse
+    }
 
     // Track whether each element has entered for staggered reveal
     var revealIcon by remember { mutableStateOf(false) }
@@ -1664,29 +1963,34 @@ fun CameraPermissionOnboarding(
                 )
             }
 
-            OnboardingFilmEdge(
-                alignment = Alignment.TopCenter,
-                accent = colorScheme.primary
-            )
-            OnboardingFilmEdge(
-                alignment = Alignment.BottomCenter,
-                accent = colorScheme.primary
-            )
-
             // ── Main content column ───────────────────────────────────────
-            // Scrollable + inset-aware so small screens / landscape /
-            // large fonts never clip the CTA behind the film edges.
+            // Inset-aware so the CTA clears the system bars. The page holds
+            // still: there is no scroll, so a drag on the setup copy does
+            // nothing and the layout never shifts by a few pixels.
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
                     .displayCutoutPadding()
                     .navigationBarsPadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 28.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                // Content takes the free space above the pinned action
+                // column and centres there, so the page stays balanced.
+                // It is measured with an unbounded height: a large font then
+                // grows the tiles instead of squeezing them to zero, and the
+                // page itself never scrolls.
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .wrapContentHeight(
+                            align = Alignment.CenterVertically,
+                            unbounded = true
+                        )
+                        .padding(horizontal = 24.dp, vertical = 28.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                 // ── Icon ──────────────────────────────────────────────────
                 AnimatedVisibility(visible = revealIcon, enter = enterSpec) {
                     Box(
@@ -1706,7 +2010,7 @@ fun CameraPermissionOnboarding(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(24.dp))
 
                 // ── Title ─────────────────────────────────────────────────
                 AnimatedVisibility(visible = revealTitle, enter = enterSpec) {
@@ -1756,7 +2060,7 @@ fun CameraPermissionOnboarding(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
                 // ── Feature trio + privacy pill ───────────────────────────
                 AnimatedVisibility(
@@ -1799,12 +2103,24 @@ fun CameraPermissionOnboarding(
                                 textAlign = TextAlign.Center
                             )
                         }
+                        Spacer(modifier = Modifier.height(20.dp))
+                        OnboardingStylePicker(
+                            selected = selectedStyle,
+                            onSelect = onSelectStyle
+                        )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(32.dp))
+                }
 
                 // ── Button ────────────────────────────────────────────────
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .padding(bottom = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                 AnimatedVisibility(
                     visible = revealButton,
                     enter = fadeIn(tween(600, easing = EaseInOutCubic)) +
@@ -1812,7 +2128,7 @@ fun CameraPermissionOnboarding(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Button(
-                            onClick = onRequestPermission,
+                            onClick = if (openSettingsOnly) onOpenSettings else onRequestPermission,
                             modifier = Modifier
                                 .fillMaxWidth(0.75f)
                                 .height(56.dp)
@@ -1823,7 +2139,10 @@ fun CameraPermissionOnboarding(
                             )
                         ) {
                             Text(
-                                text = stringResource(R.string.enable_camera),
+                                text = stringResource(
+                                    if (openSettingsOnly) R.string.splash_open_settings
+                                    else R.string.enable_camera
+                                ),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp,
                                 letterSpacing = 1.5.sp
@@ -1861,64 +2180,9 @@ fun CameraPermissionOnboarding(
                         textAlign = TextAlign.Center
                     )
                 }
-            }
-        }
-    }
-}
-
-/**
- * Decorative film-strip edge pinned to the top or bottom of the onboarding
- * surface.
- *
- * Only the BOTTOM edge carries the row of sprocket dots — the top edge is
- * reduced to the bare frame line so the header area reads clean and the
- * focal point stays on the icon/title. Both edges keep the same gradient
- * frame line so the surface still reads as a film frame.
- */
-@Composable
-private fun BoxScope.OnboardingFilmEdge(
-    alignment: Alignment,
-    accent: Color
-) {
-    val isTop = alignment == Alignment.TopCenter
-    Column(
-        modifier = Modifier
-            .align(alignment)
-            .fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        if (!isTop) {
-            Row(
-                modifier = Modifier
-                    .padding(bottom = 10.dp)
-                    .fillMaxWidth(0.85f),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                repeat(12) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp, 4.dp)
-                            .background(accent.copy(alpha = 0.15f), RoundedCornerShape(1.dp))
-                    )
                 }
             }
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(3.dp)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color.Transparent,
-                            accent.copy(alpha = 0.3f),
-                            accent.copy(alpha = 0.5f),
-                            accent.copy(alpha = 0.3f),
-                            Color.Transparent
-                        )
-                    )
-                )
-        )
     }
 }
 
@@ -2521,29 +2785,10 @@ fun CameraActiveScreen(
             ) {
                 // Snapshot always names a look (see invariant above), so a plain
                 // read is safe across both enter and exit recompositions.
-                val toastLookId = toastLookIdSnapshot
-                val toastLookDisplayName = lookDisplayName(viewModel, toastLookId)
-                Row(
-                    modifier = Modifier
-                        .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(24.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(24.dp))
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Image(
-                        painter = painterResource(filmPresetIcon(toastLookId)),
-                        contentDescription = null,
-                        modifier = Modifier.size(26.dp)
-                    )
-                    Text(
-                        text = toastLookDisplayName,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        fontFamily = Inter
-                    )
-                }
+                LookToastChip(
+                    lookId = toastLookIdSnapshot,
+                    displayName = lookDisplayName(viewModel, toastLookIdSnapshot)
+                )
             }
         }
         } // end haze blur source (background + preview + chrome)

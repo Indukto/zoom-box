@@ -79,6 +79,11 @@
     <!-- Einstellungen -->
     <string name="close_settings_desc">Einstellungen schließen</string>
     <string name="settings_subtitle">Filmlooks, Bildausschnitt &amp; Aufnahme</string>
+    <string name="ui_style_label">Oberflächenstil</string>
+    <string name="ui_style_glass">Glas</string>
+    <string name="ui_style_material">Material</string>
+    <string name="ui_style_helper_glass">Weichgezeichnetes Glas über dem Live-Bild</string>
+    <string name="ui_style_helper_material">Flache tonale Material-Bedienelemente mit expressiven Formen</string>
     <string name="capture_section">AUFNAHME</string>
     <string name="raw_format_label">RAW-Format</string>
     <string name="raw_format_subtitle">Unverarbeitete Sensordaten für professionelle Bearbeitung aufnehmen (DNG)</string>

@@ -72,6 +72,11 @@
 
     <string name="close_settings_desc">Fechar configurações</string>
     <string name="settings_subtitle">Visuais, enquadramento e captura</string>
+    <string name="ui_style_label">Estilo da interface</string>
+    <string name="ui_style_glass">Vidro</string>
+    <string name="ui_style_material">Material</string>
+    <string name="ui_style_helper_glass">Controlos de vidro desfocado sobre a imagem ao vivo</string>
+    <string name="ui_style_helper_material">Controlos planos e tonais Material com formas expressivas</string>
     <string name="capture_section">CAPTURA</string>
     <string name="raw_format_label">Formato RAW</string>
     <string name="raw_format_subtitle">Capture dados brutos do sensor para edição profissional (DNG)</string>

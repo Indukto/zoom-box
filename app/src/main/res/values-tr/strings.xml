@@ -72,6 +72,11 @@
 
     <string name="close_settings_desc">Ayarları kapat</string>
     <string name="settings_subtitle">Film görünümleri, kadraj ve çekim</string>
+    <string name="ui_style_label">Arayüz stili</string>
+    <string name="ui_style_glass">Cam</string>
+    <string name="ui_style_material">Material</string>
+    <string name="ui_style_helper_glass">Canlı görüntü üzerinde bulanık cam kontroller</string>
+    <string name="ui_style_helper_material">Etkileyici şekillerle düz tonlu Material kontroller</string>
     <string name="capture_section">ÇEKİM</string>
     <string name="raw_format_label">RAW Biçimi</string>
     <string name="raw_format_subtitle">Profesyonel düzenleme için işlenmemiş sensör verisi yakalayın (DNG)</string>

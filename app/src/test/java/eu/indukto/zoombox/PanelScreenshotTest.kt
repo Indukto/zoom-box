@@ -3,13 +3,15 @@
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
-import androidx.test.core.app.ApplicationProvider
+import eu.indukto.zoombox.ui.theme.LocalUiStyle
 import eu.indukto.zoombox.ui.theme.MyApplicationTheme
+import eu.indukto.zoombox.ui.theme.UiStyle
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,7 +36,6 @@ class PanelScreenshotTest {
 
   @Test
   fun captureExposurePanel() {
-    ApplicationProvider.getApplicationContext<android.content.Context>()
     composeTestRule.setContent {
       MyApplicationTheme(darkTheme = true) {
         Box(
@@ -53,7 +54,6 @@ class PanelScreenshotTest {
 
   @Test
   fun captureWhiteBalancePanel() {
-    ApplicationProvider.getApplicationContext<android.content.Context>()
     composeTestRule.setContent {
       MyApplicationTheme(darkTheme = true) {
         Box(
@@ -68,6 +68,31 @@ class PanelScreenshotTest {
       }
     }
     composeTestRule.onRoot().captureRoboImage("src/test/roborazzi/white_balance_panel.png")
+  }
+
+  /**
+   * Locks the Material 3 Expressive chrome: flat tonal card, expressive
+   * extra-large corner shape, flat plot well and tonal preset circles. The
+   * glass goldens above must stay untouched by this branch.
+   */
+  @Test
+  fun captureM3eWhiteBalancePanel() {
+    composeTestRule.setContent {
+      MyApplicationTheme(darkTheme = true) {
+        CompositionLocalProvider(LocalUiStyle provides UiStyle.MATERIAL) {
+          Box(
+            Modifier
+              .background(Color.Black)
+              .padding(16.dp)
+          ) {
+            MorphedPanelChrome(hazeState = rememberHazeState()) {
+              WhiteBalancePanel(temperature = 0.5f, tint = 0.5f, onValueChange = { _, _ -> })
+            }
+          }
+        }
+      }
+    }
+    composeTestRule.onRoot().captureRoboImage("src/test/roborazzi/m3e_white_balance_panel.png")
   }
 }
 
