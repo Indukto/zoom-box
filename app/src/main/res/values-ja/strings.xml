@@ -88,6 +88,7 @@
     <string name="resolution_fast_sub">高速</string>
     <string name="resolution_full_title">フル</string>
     <string name="resolution_full_sub">最大</string>
+    <string name="resolution_section_label">画質</string>
     <string name="aspect_ratio_section">アスペクト比</string>
     <string name="aspect_ratio_standard">標準</string>
     <string name="aspect_ratio_tall">縦長</string>

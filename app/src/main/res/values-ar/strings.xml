@@ -88,6 +88,7 @@
     <string name="resolution_fast_sub">سريع</string>
     <string name="resolution_full_title">كامل</string>
     <string name="resolution_full_sub">الأقصى</string>
+    <string name="resolution_section_label">الجودة</string>
     <string name="aspect_ratio_section">نسبة العرض</string>
     <string name="aspect_ratio_standard">قياسي</string>
     <string name="aspect_ratio_tall">طولي</string>

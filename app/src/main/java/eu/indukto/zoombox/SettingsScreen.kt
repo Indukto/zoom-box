@@ -3,11 +3,13 @@
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,6 +36,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -44,7 +50,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.FlashOn
+import androidx.compose.material.icons.rounded.Crop
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.Info
@@ -52,9 +58,7 @@ import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -62,6 +66,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,6 +78,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -87,11 +97,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
+import eu.indukto.zoombox.zoom.AspectRatio
+import kotlin.math.abs
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import eu.indukto.zoombox.zoom.CaptureExtension
 
 // =====================================================================================
@@ -177,14 +187,11 @@ private fun SettingsContent(
     val rawAvailableForCurrentLens by viewModel.rawAvailableForCurrentLens.collectAsState()
     val isFrontCamera by viewModel.isFrontCamera.collectAsState()
     val outputResolution by viewModel.outputResolution.collectAsState()
+    val aspectRatio by viewModel.aspectRatio.collectAsState()
     val showGalleryFrame by viewModel.showGalleryFrame.collectAsState()
     val showGridLines by viewModel.showGridLines.collectAsState()
     val shutterSoundEnabled by viewModel.shutterSoundEnabled.collectAsState()
     val doubleExposureActive by viewModel.doubleExposureActive.collectAsState()
-    // No ghost yet means the effect is armed but has nothing to blend with:
-    // the first shot after switching it on is a normal one. Say so rather
-    // than letting the user conclude the toggle did nothing.
-    val doubleExposureHasGhost by viewModel.doubleExposureHasGhost.collectAsState()
     val selfTimerMode by viewModel.selfTimerMode.collectAsState()
     val flashMode by viewModel.flashMode.collectAsState()
     val activeExtension by viewModel.activeExtension.collectAsState()
@@ -203,39 +210,92 @@ private fun SettingsContent(
         .filter { it == CaptureExtension.NONE || it in availableExtensions }
     val showExtensionSection = extensionsProbeDone && extensionOptions.size > 1
 
-    // Progressive blur header: keep the blur fixed through the close control,
-    // then fade it below the button. A radius under Haze's Android blur cap
-    // avoids the scaled fallback that can shimmer while the list scrolls.
-    val hazeState = rememberHazeState()
-    val density = LocalDensity.current
+    // Wash scrolled content into the page background behind the floating
+    // header. The gradient keeps the content crisp while fading it out at the
+    // top edge, matching the light header treatment in the reference.
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val cutoutTop = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
     val headerInset = maxOf(statusBarTop, cutoutTop)
     val headerRowHeight = 68.dp
-    // The close button ends 58 dp into the header row (48 dp circle + 10 dp
-    // top padding). Leave a small clear gap under it before the blur fades.
-    val blurHold = headerInset + 66.dp
-    val blurEnd = blurHold + 34.dp
-    val holdFraction = (blurHold / blurEnd).coerceIn(0f, 1f)
-    val blurMask = remember(holdFraction, blurEnd, density) {
-        // Smoothstep falloff sampled into stops: keeps the blur dense near the
-        // top and lets it dissolve gradually instead of a linear haze band.
-        val stops = buildList {
-            add(0f to Color.Black)
-            add(holdFraction to Color.Black)
-            val steps = 12
-            for (i in 1..steps) {
-                val t = i / steps.toFloat()
-                val eased = 1f - (t * t * (3f - 2f * t))
-                add((holdFraction + (1f - holdFraction) * t) to Color.Black.copy(alpha = eased))
+    val fadeEnd = headerInset + 116.dp
+    val headerFade = Brush.verticalGradient(
+        0f to SettingsBackground,
+        0.42f to SettingsBackground.copy(alpha = 0.94f),
+        0.76f to SettingsBackground.copy(alpha = 0.70f),
+        1f to Color.Transparent
+    )
+
+    // Clean rubber-band overscroll for the settings list: drag past either end
+    // stretches and shifts the list with resistance, then springs back. The
+    // platform overscroll is turned off below so older devices (API 29-30) get
+    // the same stretch instead of the old glow.
+    val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+    val overscroll = remember { Animatable(0f) }
+    val maxOverscroll = with(LocalDensity.current) { 48.dp.toPx() }
+    // Spring back job shared by drag-release and fling-at-edge. A fling that
+    // runs into an edge gets no onPreFling afterward, so each SideEffect frame
+    // re-arms a short settle timer that springs back once the fling stops.
+    val settleJob = remember { arrayOfNulls<Job>(1) }
+    val settleSpec = spring<Float>(
+        dampingRatio = Spring.DampingRatioMediumBouncy,
+        stiffness = Spring.StiffnessLow
+    )
+    val rubberBandConnection = remember(overscroll, maxOverscroll, scope, listState) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                val current = overscroll.value
+                if (current == 0f || available.y == 0f) return Offset.Zero
+                // Dragging back toward the content unwinds the stretch first.
+                if ((current > 0f) == (available.y > 0f)) return Offset.Zero
+                settleJob[0]?.cancel()
+                val target = if (current > 0f) {
+                    (current + available.y).coerceAtLeast(0f)
+                } else {
+                    (current + available.y).coerceAtMost(0f)
+                }
+                scope.launch { overscroll.snapTo(target) }
+                return Offset(0f, target - current)
             }
-        }.toTypedArray()
-        with(density) {
-            Brush.verticalGradient(
-                *stops,
-                startY = 0f,
-                endY = blurEnd.toPx()
-            )
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                if (available.y == 0f) return Offset.Zero
+                val current = overscroll.value
+                val target = (current + available.y * 0.30f)
+                    .coerceIn(-maxOverscroll, maxOverscroll)
+                settleJob[0]?.cancel()
+                scope.launch { overscroll.snapTo(target) }
+                if (source == NestedScrollSource.SideEffect) {
+                    settleJob[0] = scope.launch {
+                        delay(48)
+                        overscroll.animateTo(0f, settleSpec)
+                    }
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                settleJob[0]?.cancel()
+                val atEdge = (available.y > 0f && !listState.canScrollBackward) ||
+                    (available.y < 0f && !listState.canScrollForward)
+                if (atEdge && abs(available.y) > 120f) {
+                    // Flick starting at an edge: bend into the velocity, then
+                    // spring back and swallow the velocity so the list does
+                    // not jerk to a stop.
+                    val kick = (available.y * 0.07f).coerceIn(-maxOverscroll, maxOverscroll)
+                    overscroll.animateTo(kick, tween(90, easing = FastOutSlowInEasing))
+                    overscroll.animateTo(0f, settleSpec)
+                    return available
+                }
+                if (overscroll.value != 0f) {
+                    overscroll.animateTo(0f, settleSpec)
+                }
+                return Velocity.Zero
+            }
         }
     }
 
@@ -249,10 +309,21 @@ private fun SettingsContent(
                 // navigationBarsPadding keeps the last card clear of the system
                 // bar on edge-to-edge devices; top contentPadding reserves room
                 // for the floating header controls over the blur scrim.
+                CompositionLocalProvider(LocalOverscrollFactory provides null) {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .hazeSource(hazeState)
+                        .graphicsLayer {
+                            val offset = overscroll.value
+                            if (offset != 0f) {
+                                translationY = offset * 0.30f
+                                scaleY = (1f + abs(offset) / size.height.coerceAtLeast(1f) * 0.25f)
+                                    .coerceAtMost(1.08f)
+                                transformOrigin = TransformOrigin(0.5f, if (offset > 0f) 0f else 1f)
+                            }
+                        }
+                        .nestedScroll(rubberBandConnection)
                         .navigationBarsPadding()
                         .testTag("settings_list"),
                     contentPadding = PaddingValues(
@@ -279,7 +350,6 @@ private fun SettingsContent(
                                     viewModel.toggleRawMode()
                                 }
                             )
-                            CardDivider()
                             ResolutionBlock(
                                 selected = outputResolution,
                                 onSelect = { res ->
@@ -287,15 +357,17 @@ private fun SettingsContent(
                                     viewModel.setOutputResolution(res)
                                 }
                             )
-                            CardDivider()
+                            AspectRatioBlock(
+                                selected = aspectRatio,
+                                onSelect = { ratio ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    viewModel.setAspectRatio(ratio)
+                                }
+                            )
                             SettingsSwitchRow(
                                 icon = Icons.Rounded.Layers,
                                 label = stringResource(R.string.double_exposure_label),
-                                subtitle = if (doubleExposureActive && !doubleExposureHasGhost) {
-                                    stringResource(R.string.double_exposure_subtitle_warming)
-                                } else {
-                                    stringResource(R.string.double_exposure_subtitle)
-                                },
+                                subtitle = stringResource(R.string.double_exposure_subtitle),
                                 checked = doubleExposureActive,
                                 enabled = true,
                                 testTag = "double_exposure_switch",
@@ -340,7 +412,6 @@ private fun SettingsContent(
                                     viewModel.toggleGridLines()
                                 }
                             )
-                            CardDivider()
                             SettingsSwitchRow(
                                 icon = Icons.AutoMirrored.Rounded.VolumeUp,
                                 label = stringResource(R.string.shutter_sound_label),
@@ -351,22 +422,6 @@ private fun SettingsContent(
                                 onCheckedChange = { enabled ->
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     viewModel.setShutterSoundEnabled(enabled)
-                                }
-                            )
-                            CardDivider()
-                            SelfTimerBlock(
-                                selected = selfTimerMode,
-                                onSelect = { mode ->
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    viewModel.setSelfTimerMode(mode)
-                                }
-                            )
-                            CardDivider()
-                            FlashBlock(
-                                selected = flashMode,
-                                onSelect = { mode ->
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    viewModel.setFlashMode(mode)
                                 }
                             )
                         }
@@ -401,7 +456,6 @@ private fun SettingsContent(
                                 value = AppVersion.display,
                                 testTag = "about_version_row"
                             )
-                            CardDivider()
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -455,7 +509,6 @@ private fun SettingsContent(
                                     )
                                 }
                             }
-                            CardDivider()
                             // One-tap diagnostics for GitHub issues: copies the
                             // device, lens catalog and current settings as
                             // Markdown, so a report arrives with the hardware
@@ -493,7 +546,6 @@ private fun SettingsContent(
                                     legalPage = LegalPage.Privacy
                                 }
                             )
-                            CardDivider()
                             SettingsNavRow(
                                 icon = Icons.Rounded.Gavel,
                                 label = stringResource(R.string.settings_licenses_label),
@@ -507,47 +559,21 @@ private fun SettingsContent(
                         }
                     }
 
-                    item {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = stringResource(R.string.zoom_camera_footer),
-                            color = SettingsTextSecondary,
-                            fontSize = 13.sp,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 16.dp)
-                        )
-                    }
+                }
                 }
 
-                // Progressive blur scrim: full-strength blur behind the status
-                // bar and header row, easing to clear below the controls so
-                // scrolled cards melt into the top edge instead of clipping
-                // against an opaque plate.
+                // Progressive background fade keeps the scrolling content
+                // readable while dissolving it into the header area.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(blurEnd)
-                        .hazeEffect(
-                            state = hazeState,
-                            style = HazeStyle(
-                                backgroundColor = Color.Transparent,
-                                tints = listOf(HazeTint(SettingsBackground.copy(alpha = 0.28f))),
-                                blurRadius = 24.dp,
-                                noiseFactor = 0f
-                            )
-                        ) {
-                            // Alpha mask rather than Haze's RuntimeShader
-                            // progressive mode: same blurred-to-sharp fade,
-                            // and it renders in Robolectric's graphics too.
-                            mask = blurMask
-                        }
+                        .height(fadeEnd)
+                        .background(headerFade)
                 )
 
                 // ── Floating header controls ────────────────────────────────
                 // No opaque header plate: the close button and centred title
-                // sit directly over the progressive blur.
+                // sit directly over the progressive fade.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -558,7 +584,7 @@ private fun SettingsContent(
                     Box(
                         modifier = Modifier
                             .align(Alignment.CenterStart)
-                            .size(48.dp)
+                            .size(50.dp)
                             .shadow(
                                 elevation = 2.dp,
                                 shape = CircleShape,
@@ -579,7 +605,7 @@ private fun SettingsContent(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = stringResource(R.string.close_settings_desc),
                             tint = SettingsTextPrimary,
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier.size(27.dp)
                         )
                     }
                     Text(
@@ -708,14 +734,6 @@ private fun SettingsCard(content: @Composable () -> Unit) {
             content = { content() }
         )
     }
-}
-
-@Composable
-private fun CardDivider() {
-    HorizontalDivider(
-        thickness = 1.dp,
-        color = SettingsDividerColor
-    )
 }
 
 /**
@@ -961,6 +979,8 @@ private fun <T> SettingsSegmentedPill(
                                 .selectable(
                                     selected = isSelected,
                                     role = Role.Tab,
+                                    interactionSource = null,
+                                    indication = null,
                                     onClick = { if (!isSelected) onSelect(item) }
                                 )
                                 .testTag(itemTag(item)),
@@ -984,7 +1004,7 @@ private fun <T> SettingsSegmentedPill(
 private fun SegmentedBlockHeader(
     icon: ImageVector,
     label: String,
-    helper: String
+    helper: String? = null
 ) {
     Row(
         modifier = Modifier
@@ -1008,12 +1028,14 @@ private fun SegmentedBlockHeader(
                 fontWeight = FontWeight.SemiBold,
                 color = SettingsTextPrimary
             )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = helper,
-                fontSize = 13.sp,
-                color = SettingsTextSecondary
-            )
+            if (helper != null) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = helper,
+                    fontSize = 13.sp,
+                    color = SettingsTextSecondary
+                )
+            }
         }
     }
 }
@@ -1034,21 +1056,24 @@ private fun ResolutionBlock(
         OutputResolution.THREE_MEGAPIXEL,
         OutputResolution.FULL
     )
-    // No header above the row: each chip already carries its title + vibe
-    // label, so the icon/label/helper block was redundant chrome.
-    SettingsSegmentedPill(
-        options = options,
-        selected = selected,
-        onSelect = onSelect,
-        itemTag = { res ->
-            when (res) {
-                OutputResolution.FULL -> "resolution_chip_FULL"
-                OutputResolution.THREE_MEGAPIXEL -> "resolution_chip_FAST"
-                OutputResolution.VINTAGE_DIGICAM -> "resolution_chip_VINTAGE"
-            }
-        },
-        compact = false
-    ) { res, isSelected ->
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SegmentedBlockHeader(
+            icon = Icons.Rounded.Tune,
+            label = stringResource(R.string.resolution_section_label)
+        )
+        SettingsSegmentedPill(
+            options = options,
+            selected = selected,
+            onSelect = onSelect,
+            itemTag = { res ->
+                when (res) {
+                    OutputResolution.FULL -> "resolution_chip_FULL"
+                    OutputResolution.THREE_MEGAPIXEL -> "resolution_chip_FAST"
+                    OutputResolution.VINTAGE_DIGICAM -> "resolution_chip_VINTAGE"
+                }
+            },
+            compact = false
+        ) { res, isSelected ->
         // Two-line chip: MP value on top, vibe below. Each half is a short
         // single-line string, so no chip ever wraps mid-label on narrow
         // screens / long German words.
@@ -1084,87 +1109,28 @@ private fun ResolutionBlock(
             )
         }
     }
-}
-
-/**
- * Self-timer picker (Off / 3s / 10s). Lives in Settings as well as on the
- * viewfinder aux row so users who never discover the bottom-deck button can
- * still find the timer — both controls write the same StateFlow.
- */
-@Composable
-private fun SelfTimerBlock(
-    selected: Int,
-    onSelect: (Int) -> Unit
-) {
-    val options = listOf(0, 3, 10)
-    val helper = if (selected == 0) {
-        stringResource(R.string.self_timer_desc_off)
-    } else {
-        stringResource(R.string.self_timer_desc_on, selected)
-    }
-    Column(modifier = Modifier.fillMaxWidth()) {
-        SegmentedBlockHeader(
-            icon = Icons.Rounded.Timer,
-            label = stringResource(R.string.self_timer_label),
-            helper = helper
-        )
-        SettingsSegmentedPill(
-            options = options,
-            selected = selected,
-            onSelect = onSelect,
-            itemTag = { mode -> "self_timer_chip_$mode" },
-            compact = true
-        ) { mode, isSelected ->
-            Text(
-                text = if (mode == 0) {
-                    stringResource(R.string.self_timer_off)
-                } else {
-                    stringResource(R.string.self_timer_seconds, mode)
-                },
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = if (isSelected) SettingsTextPrimary else SettingsTextSecondary,
-                maxLines = 1
-            )
-        }
     }
 }
 
-/**
- * Flash-mode picker (Auto / On / Off) mirroring the viewfinder flash button.
- * Segmented here because the aux button's cycle order (Auto → On → Off) is
- * undiscoverable — this spells the three states out.
- */
 @Composable
-private fun FlashBlock(
-    selected: Int,
-    onSelect: (Int) -> Unit
+private fun AspectRatioBlock(
+    selected: AspectRatio,
+    onSelect: (AspectRatio) -> Unit
 ) {
-    val options = listOf(0, 1, 2)
-    val helper = when (selected) {
-        1 -> stringResource(R.string.flash_desc_on)
-        2 -> stringResource(R.string.flash_desc_off)
-        else -> stringResource(R.string.flash_desc_auto)
-    }
     Column(modifier = Modifier.fillMaxWidth()) {
         SegmentedBlockHeader(
-            icon = Icons.Rounded.FlashOn,
-            label = stringResource(R.string.flash_label_settings),
-            helper = helper
+            icon = Icons.Rounded.Crop,
+            label = stringResource(R.string.aspect_ratio_section)
         )
         SettingsSegmentedPill(
-            options = options,
+            options = AspectRatio.entries,
             selected = selected,
             onSelect = onSelect,
-            itemTag = { mode -> "flash_chip_$mode" },
+            itemTag = { ratio -> "aspect_ratio_chip_${ratio.label}" },
             compact = true
-        ) { mode, isSelected ->
+        ) { ratio, isSelected ->
             Text(
-                text = when (mode) {
-                    1 -> stringResource(R.string.flash_on)
-                    2 -> stringResource(R.string.flash_off)
-                    else -> stringResource(R.string.flash_auto)
-                },
+                text = ratio.label,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = if (isSelected) SettingsTextPrimary else SettingsTextSecondary,

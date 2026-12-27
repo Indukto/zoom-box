@@ -88,6 +88,7 @@
     <string name="resolution_fast_sub">Быстро</string>
     <string name="resolution_full_title">Полное</string>
     <string name="resolution_full_sub">Макс</string>
+    <string name="resolution_section_label">Качество</string>
     <string name="aspect_ratio_section">СООТНОШЕНИЕ СТОРОН</string>
     <string name="aspect_ratio_standard">Стандартное</string>
     <string name="aspect_ratio_tall">Вертикальное</string>

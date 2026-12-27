@@ -95,6 +95,7 @@
     <string name="resolution_fast_sub">Fast</string>
     <string name="resolution_full_title">Full</string>
     <string name="resolution_full_sub">Max</string>
+    <string name="resolution_section_label">Quality</string>
     <string name="aspect_ratio_section">ASPECT RATIO</string>
     <string name="aspect_ratio_standard">Standard</string>
     <string name="aspect_ratio_tall">Tall</string>

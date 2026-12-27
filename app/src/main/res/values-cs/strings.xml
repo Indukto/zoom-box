@@ -88,6 +88,7 @@
     <string name="resolution_fast_sub">Rychlý</string>
     <string name="resolution_full_title">Plný</string>
     <string name="resolution_full_sub">Max</string>
+    <string name="resolution_section_label">Kvalita</string>
     <string name="aspect_ratio_section">POMĚR STRAN</string>
     <string name="aspect_ratio_standard">Standardní</string>
     <string name="aspect_ratio_tall">Vysoký</string>

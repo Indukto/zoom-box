@@ -88,6 +88,7 @@
     <string name="resolution_fast_sub">빠름</string>
     <string name="resolution_full_title">전체</string>
     <string name="resolution_full_sub">최대</string>
+    <string name="resolution_section_label">품질</string>
     <string name="aspect_ratio_section">화면 비율</string>
     <string name="aspect_ratio_standard">표준</string>
     <string name="aspect_ratio_tall">세로</string>

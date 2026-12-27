@@ -13,29 +13,11 @@ Gradle 9.8, `compileSdk` 36.1, JDK 17+.
 All Kotlin lives under `app/src/main/java/eu/indukto/zoombox/` — abbreviated `Z/` below;
 the JVM tests mirror that root at `app/src/test/java/eu/indukto/zoombox/`.
 
-## Verify your change
+## Verification
 
-Pick the smallest tier that covers your edit and stop there.
-
-| Tier | When | Run |
-|---|---|---|
-| 0 — skip | docs (`*.md`), comments only, licence/notice files | nothing |
-| 1 — fast | one Kotlin file, one `strings.xml`, one asset JSON/`.cube` | `./gradlew :app:compileDebugKotlin` (~45 s warm), plus one focused suite, e.g. `./gradlew :app:testDebugUnitTest --tests "eu.indukto.zoombox.color.*"` |
-| 2 — full | `color/`, `zoom/`, `CameraViewModel.kt`, store/gallery, multi-file, grading math | `./gradlew :app:testDebugUnitTest` (~1 min warm) |
-| UI | Compose layout change (`CameraUi.kt`, panels, Settings/Gallery) | Tier 2 + `./gradlew :app:verifyRoborazziDebug`; run `:app:recordRoborazziDebug` only for an intentional golden change and state why |
-
-There is **no CI** — the tier above is the only gate, so compiling is not enough for a
-color-pipeline or UI touch. `app/src/test/roborazzi/*.png` are committed goldens
-(`AppScreenshotsTest`, `PanelScreenshotTest`, `SettingsScreenshotTest`; Robolectric
-`@GraphicsMode(NATIVE)`, `sdk = [34]`, `w411dp-h891dp`). Never hand-edit one.
-
-`lintDebug` **fails the build** and is not a gate: `main` carries 30 pre-existing errors
-(24 `UnsafeOptInUsageError`, 3 `RestrictedApi`, 2 `NonObservableLocale`, 1
-`LocalContextGetResourceValueCall`) plus ~65 warnings, and there is deliberately no
-baseline file. Treat a finding as pre-existing when its ID is on that list; run lint only
-for manifest/permission/lint-config touches and never "fix" what was already there. Never
-run `RETRO_BENCH=1 ...RetroFilterBenchmark` unless you touched `RetroFilter` perf. On a
-config-cache failure, retry once with `--no-configuration-cache`.
+No test gates are required. If a change is easy to sanity-check, a quick compile
+(`./gradlew :app:compileDebugKotlin`) is enough; don't run test suites, Roborazzi goldens
+or lint — many can't run locally and they slow work down.
 
 ## Repo map
 

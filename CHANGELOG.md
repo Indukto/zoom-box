@@ -6,7 +6,8 @@ Release notes for ZoomBox Camera, newest first. Version numbers match
 ## 1.4 - 2026-12-12
 
 Version 1.4 is versionCode 10. It adds no permissions and keeps the app fully
-offline.
+offline. This release combines the camera, look editor, and interface updates
+since 1.3.7.
 
 ### Added
 
@@ -16,6 +17,18 @@ offline.
   setup, and a segmented row does the same in Settings. The helper line
   describes the active style. The choice applies immediately and is saved on
   device.
+- **Vibrance.** A new **Vibrance** slider in the Look editor's Tone section
+  lifts muted colors more than strong ones. It runs in the live viewfinder and
+  both capture paths. Existing profiles default to 0 vibrance.
+- **Shutter sound.** **Settings › Shutter sound** turns the camera click on or
+  off. It is on by default.
+
+### Changed
+
+- **Default look.** New installs open on **Standard**, the neutral pass-through
+  look. Existing selections are preserved.
+- **Lens picker.** Virtual in-sensor zoom crops no longer appear as extra
+  lenses, while a real telephoto remains available.
 
 ### Fixed
 
@@ -24,35 +37,6 @@ offline.
   nothing.
 - **Setup copy.** The first-run description now says 15 film looks, matching the
   shipped catalog.
-
-## 1.4.1 - 2026-12-12
-
-Version 1.4.1 is versionCode 11. It supersedes 1.4 (versionCode 10), which
-was never published. It adds no permissions and keeps the app fully offline.
-
-### Added
-
-- **Vibrance.** A new **Vibrance** slider in the Look editor's Tone section
-  lifts muted colors more than strong ones, so greens and skin gain color
-  without clipping. It runs in the live viewfinder and in both capture paths,
-  and the profile format gains a `vibrance` key. Existing profiles need no
-  edits: an absent key means 0.
-- **Shutter sound.** **Settings › Shutter sound** turns the camera click on or
-  off. It is on by default.
-
-### Changed
-
-- **Default look.** A new install opens on **Standard**, the neutral
-  pass-through look, so the first photo is exactly what the sensor saw. Picking
-  a film look is now a deliberate choice. An existing selection is never
-  rewritten.
-- **Lens picker.** Virtual in-sensor-zoom crops no longer appear as extra
-  lenses, so a phantom long focal length that routes to the main sensor is
-  gone. A real telephoto lens stays in the picker even when it shares a sensor
-  size with the ultrawide.
-
-### Fixed
-
 - **Front camera screen flash.** The front camera has no LED, so the screen now
   lights the subject: it turns full white for a moment, raises the screen
   brightness, takes the photo, then restores the brightness. The flash button
@@ -65,7 +49,7 @@ was never published. It adds no permissions and keeps the app fully offline.
 
 ### Upgrade notes
 
-- Updating from 1.3.6 needs no action. Photos, settings, and saved looks stay
+- Updating from 1.3.7 needs no action. Photos, settings, and saved looks stay
   in place.
 - The screen flash needs no permission. It uses the light sensor only when the
   flash is set to **Auto**.

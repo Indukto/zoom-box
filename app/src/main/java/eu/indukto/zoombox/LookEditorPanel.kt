@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -42,6 +44,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -788,6 +791,7 @@ private fun LookSection(
  * with a fingertip is a coin toss between neighbours, while tapping is exact.
  * The slider itself stays the coarse control for big moves.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LookSliderRow(
     label: String,
@@ -868,34 +872,33 @@ private fun LookSliderRow(
                     modifier = Modifier.size(20.dp)
                 )
             }
-            Slider(
-                value = shownValue,
-                onValueChange = { raw ->
-                    val next = raw.coerceIn(range.start, range.endInclusive)
-                    if (dragValue == null) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
-                    dragValue = next
-                    if (next != value) onValueChange(next)
-                },
-                onValueChangeFinished = { dragValue = null },
-                valueRange = range,
-                thumb = {
-                    // Material's pressed-state halo reads as a box over this
-                    // narrow deck. Keep the thumb itself visible without the
-                    // expanding press overlay.
-                    Box(
-                        modifier = Modifier
-                            .size(18.dp)
-                            .shadow(2.dp, CircleShape, clip = false)
-                            .background(Color.White, CircleShape)
-                    )
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .height(36.dp)
-                    .testTag(testTag)
-            )
+            CompositionLocalProvider(LocalRippleConfiguration provides null) {
+                Slider(
+                    value = shownValue,
+                    onValueChange = { raw ->
+                        val next = raw.coerceIn(range.start, range.endInclusive)
+                        if (dragValue == null) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        dragValue = next
+                        if (next != value) onValueChange(next)
+                    },
+                    onValueChangeFinished = { dragValue = null },
+                    valueRange = range,
+                    thumb = {
+                        Box(
+                            modifier = Modifier
+                                .size(18.dp)
+                                .shadow(2.dp, CircleShape, clip = false)
+                                .background(Color.White, CircleShape)
+                        )
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(36.dp)
+                        .testTag(testTag)
+                )
+            }
             IconButton(
                 onClick = {
                     val next = stepped(value + 0.01f)

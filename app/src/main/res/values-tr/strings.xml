@@ -88,6 +88,7 @@
     <string name="resolution_fast_sub">Hızlı</string>
     <string name="resolution_full_title">Tam</string>
     <string name="resolution_full_sub">Maks</string>
+    <string name="resolution_section_label">Kalite</string>
     <string name="aspect_ratio_section">EN BOY ORANI</string>
     <string name="aspect_ratio_standard">Standart</string>
     <string name="aspect_ratio_tall">Dikey</string>

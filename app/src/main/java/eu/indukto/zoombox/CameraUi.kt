@@ -118,6 +118,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.Slider
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Surface
@@ -643,6 +644,7 @@ private fun lookDisplayName(viewModel: CameraViewModel, lookId: String): String 
  * values are re-quantized to kill float drift (0.30000004) and keep the
  * exact center reading exactly 0.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CenteredEvSlider(
     value: Float,
@@ -662,84 +664,86 @@ private fun CenteredEvSlider(
         modifier = modifier.fillMaxWidth().height(40.dp),
         contentAlignment = Alignment.Center
     ) {
-        Slider(
-            value = if (dragging) value else animatedValue,
-            onValueChange = {
-                // Continuous drag (no discrete stops): steps = 59 made the
-                // thumb and amber band hop 0.1 EV at a time. Report 0.01 EV
-                // rounded values so the flow stays clean without visibly
-                // quantizing the motion.
-                dragging = true
-                val clean = (kotlin.math.round(it * 100f) / 100f).coerceIn(-3f, 3f)
-                if (clean != value) onValueChange(clean)
-            },
-            onValueChangeFinished = { dragging = false },
-            valueRange = -3f..3f,
-            modifier = Modifier.fillMaxWidth(),
-            thumb = {
-                Box(
-                    modifier = Modifier
-                        .size(22.dp)
-                        .pointerInput(value) {
-                            detectTapGestures(
-                                onDoubleTap = {
-                                    if (value != 0f) onValueChange(0f)
-                                }
-                            )
-                        }
-                        .background(Color.White, CircleShape)
-                        .border(
-                            2.dp,
-                            if (value != 0f) amber else Color.White.copy(alpha = 0.4f),
-                            CircleShape
-                        )
-                )
-            },
-            track = { sliderState ->
-                val fraction = ((sliderState.value + 3f) / 6f).coerceIn(0f, 1f)
-                BoxWithConstraints(
-                    modifier = Modifier.fillMaxWidth().height(10.dp)
-                ) {
-                    // Dim base track
+        androidx.compose.runtime.CompositionLocalProvider(LocalRippleConfiguration provides null) {
+            Slider(
+                value = if (dragging) value else animatedValue,
+                onValueChange = {
+                    // Continuous drag (no discrete stops): steps = 59 made the
+                    // thumb and amber band hop 0.1 EV at a time. Report 0.01 EV
+                    // rounded values so the flow stays clean without visibly
+                    // quantizing the motion.
+                    dragging = true
+                    val clean = (kotlin.math.round(it * 100f) / 100f).coerceIn(-3f, 3f)
+                    if (clean != value) onValueChange(clean)
+                },
+                onValueChangeFinished = { dragging = false },
+                valueRange = -3f..3f,
+                modifier = Modifier.fillMaxWidth(),
+                thumb = {
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Color.White.copy(alpha = 0.14f),
-                                RoundedCornerShape(5.dp)
+                            .size(22.dp)
+                            .pointerInput(value) {
+                                detectTapGestures(
+                                    onDoubleTap = {
+                                        if (value != 0f) onValueChange(0f)
+                                    }
+                                )
+                            }
+                            .background(Color.White, CircleShape)
+                            .border(
+                                2.dp,
+                                if (value != 0f) amber else Color.White.copy(alpha = 0.4f),
+                                CircleShape
                             )
                     )
-                    // Amber band from the center detent out to the thumb
-                    val bandStart = minOf(0.5f, fraction)
-                    val bandEnd = maxOf(0.5f, fraction)
-                    if (bandEnd - bandStart > 0.001f) {
+                },
+                track = { sliderState ->
+                    val fraction = ((sliderState.value + 3f) / 6f).coerceIn(0f, 1f)
+                    BoxWithConstraints(
+                        modifier = Modifier.fillMaxWidth().height(10.dp)
+                    ) {
+                        // Dim base track
                         Box(
                             modifier = Modifier
-                                .align(Alignment.CenterStart)
-                                .offset(x = maxWidth * bandStart)
-                                .width(maxWidth * (bandEnd - bandStart))
-                                .fillMaxHeight()
+                                .fillMaxSize()
                                 .background(
-                                    Brush.horizontalGradient(
-                                        listOf(amber, Color(0xFFD97706))
-                                    ),
+                                    Color.White.copy(alpha = 0.14f),
                                     RoundedCornerShape(5.dp)
                                 )
                         )
-                    }
-                    // Center (0 EV) detent
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .size(width = 2.dp, height = 14.dp)
-                            .background(
-                                Color.White.copy(alpha = 0.5f),
-                                RoundedCornerShape(1.dp)
+                        // Amber band from the center detent out to the thumb
+                        val bandStart = minOf(0.5f, fraction)
+                        val bandEnd = maxOf(0.5f, fraction)
+                        if (bandEnd - bandStart > 0.001f) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.CenterStart)
+                                    .offset(x = maxWidth * bandStart)
+                                    .width(maxWidth * (bandEnd - bandStart))
+                                    .fillMaxHeight()
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(amber, Color(0xFFD97706))
+                                        ),
+                                        RoundedCornerShape(5.dp)
+                                    )
                             )
-                    )
+                        }
+                        // Center (0 EV) detent
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .size(width = 2.dp, height = 14.dp)
+                                .background(
+                                    Color.White.copy(alpha = 0.5f),
+                                    RoundedCornerShape(1.dp)
+                                )
+                        )
+                    }
                 }
-            }
-        )
+            )
+        }
     }
 }
 

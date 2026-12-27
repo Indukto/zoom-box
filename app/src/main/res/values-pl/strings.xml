@@ -88,6 +88,7 @@
     <string name="resolution_fast_sub">Szybki</string>
     <string name="resolution_full_title">Pełny</string>
     <string name="resolution_full_sub">Maks.</string>
+    <string name="resolution_section_label">Jakość</string>
     <string name="aspect_ratio_section">PROPORCJE</string>
     <string name="aspect_ratio_standard">Standardowe</string>
     <string name="aspect_ratio_tall">Wysokie</string>

@@ -12,13 +12,13 @@ import eu.indukto.zoombox.zoom.AspectRatio
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -105,13 +105,18 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun test_ui_settings_omits_aspect_ratio_section() {
+  fun test_ui_settings_restores_aspect_ratio_picker() {
     val viewModel = CameraViewModel(ApplicationProvider.getApplicationContext())
     composeTestRule.setContent {
       SettingsScreen(viewModel = viewModel, onClose = {})
     }
-    composeTestRule.onAllNodesWithText("Aspect ratio").assertCountEquals(0)
-    composeTestRule.onAllNodesWithText("Standard").assertCountEquals(0)
+
+    val current = viewModel.aspectRatio.value
+    val target = AspectRatio.entries.first { it != current }
+    val chipTag = "aspect_ratio_chip_${target.label}"
+    composeTestRule.onNodeWithTag("settings_list").performScrollToNode(hasTestTag(chipTag))
+    composeTestRule.onNodeWithTag(chipTag).performClick()
+    assertEquals(target, viewModel.aspectRatio.value)
   }
 
   @Test
