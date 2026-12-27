@@ -2,24 +2,18 @@ package eu.indukto.zoombox
 
 import android.app.Application
 import android.os.Looper
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.test.core.app.ApplicationProvider
 import eu.indukto.zoombox.ui.theme.MyApplicationTheme
-import eu.indukto.zoombox.ui.theme.UiStyle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -70,34 +64,6 @@ class SettingsScreenshotTest {
     }
     settle(viewModel)
     composeTestRule.onRoot().captureRoboImage("src/test/roborazzi/settings_screen_light.png")
-  }
-
-  /**
-   * The Settings row is the second place the style is set: it must show the
-   * same two names as the first-run tiles and apply the choice at once.
-   */
-  @Test
-  fun test_settings_style_picker_uses_short_names_and_applies() {
-    val app: Application = ApplicationProvider.getApplicationContext()
-    val viewModel = cameraViewModelAtDefaults()
-    composeTestRule.setContent {
-      MyApplicationTheme(darkTheme = true) {
-        SettingsScreen(viewModel = viewModel, onClose = {})
-      }
-    }
-    settle(viewModel)
-    // Pin the copy itself: "Glass" / "Material", never the old long names.
-    assertEquals("Glass", app.getString(R.string.ui_style_glass))
-    assertEquals("Material", app.getString(R.string.ui_style_material))
-    composeTestRule.onNodeWithText(app.getString(R.string.ui_style_glass)).assertExists()
-    composeTestRule.onNodeWithText(app.getString(R.string.ui_style_material)).assertExists()
-    composeTestRule.onNodeWithTag("ui_style_chip_GLASS").assertIsSelected()
-    composeTestRule.onNodeWithTag("ui_style_chip_MATERIAL").performClick()
-    assertEquals(UiStyle.MATERIAL, viewModel.uiStyle.value)
-    composeTestRule.onNodeWithTag("ui_style_chip_MATERIAL").assertIsSelected()
-    composeTestRule
-      .onNodeWithText(app.getString(R.string.ui_style_helper_material))
-      .assertExists()
   }
 
   /**

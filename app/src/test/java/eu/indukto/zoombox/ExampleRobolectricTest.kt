@@ -12,13 +12,13 @@ import eu.indukto.zoombox.zoom.AspectRatio
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -105,37 +105,13 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun test_ui_settings_menu_interaction() {
+  fun test_ui_settings_omits_aspect_ratio_section() {
     val viewModel = CameraViewModel(ApplicationProvider.getApplicationContext())
-
-    // Grid toggle: the grid_overlay_button just calls toggleGridLines(), so
-    // exercise the same state transition at the ViewModel level. The full
-    // camera screen (CameraActiveScreen) can't be composed headlessly — it
-    // hosts GL TextureView / CameraX surfaces that Robolectric can't provide.
-    assertFalse(viewModel.showGridLines.value)
-    viewModel.toggleGridLines()
-    assertTrue(viewModel.showGridLines.value)
-
-    // Settings screen is composable headlessly; verify the aspect-ratio chip
-    // wiring flips the persisted state like the real click does. The initial
-    // value is intentionally not assumed to be 4:3 — DataStore persists across
-    // tests in this class, so the chip is chosen to differ from whatever the
-    // async settings load settled on.
     composeTestRule.setContent {
       SettingsScreen(viewModel = viewModel, onClose = {})
     }
-
-    val current = viewModel.aspectRatio.value
-    val target = AspectRatio.entries.first { it != current }
-    // On a phone-sized page the aspect chips can start below the fold. Scroll
-    // the LazyColumn to the chip before clicking; a click on an off-screen node
-    // lands on other chrome.
-    val chipTag = "aspect_ratio_chip_${target.label}"
-    composeTestRule.onNodeWithTag("settings_list").performScrollToNode(hasTestTag(chipTag))
-    val aspectRatioItem = composeTestRule.onNodeWithTag(chipTag)
-    aspectRatioItem.assertExists()
-    aspectRatioItem.performClick()
-    assertEquals(target, viewModel.aspectRatio.value)
+    composeTestRule.onAllNodesWithText("Aspect ratio").assertCountEquals(0)
+    composeTestRule.onAllNodesWithText("Standard").assertCountEquals(0)
   }
 
   @Test

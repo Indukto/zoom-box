@@ -3,6 +3,9 @@
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -47,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -60,6 +64,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import eu.indukto.zoombox.color.LookDraft
 import eu.indukto.zoombox.color.LookDraftValidator
 import eu.indukto.zoombox.color.RetroRenderParams
@@ -791,9 +796,26 @@ private fun LookSliderRow(
     testTag: String,
     onValueChange: (Float) -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
+    // Drag state stays local: the draft round-trip (ViewModel -> StateFlow ->
+    // recomposition) can trail the finger by a frame, and quantizing on every
+    // tick made the thumb crawl in visible 0.01 jumps. While dragging the
+    // slider reads this continuous local value; ± buttons still land on 0.01.
+    var dragValue by remember { mutableStateOf<Float?>(null) }
+    // External changes (± taps, reset, presets) glide instead of jumping;
+    // while the finger is down the local drag value wins so the thumb stays
+    // locked to the touch.
+    val animatedValue by animateFloatAsState(
+        targetValue = value.coerceIn(range.start, range.endInclusive),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "look_slider_value"
+    )
+    val shownValue = (dragValue ?: animatedValue).coerceIn(range.start, range.endInclusive)
+
     fun stepped(raw: Float): Float {
-        // 1/100 steps: fine enough for every stage, coarse enough that
-        // a drag does not write a different float on every frame.
         return ((raw * 100f).roundToInt() / 100f).coerceIn(range.start, range.endInclusive)
     }
     Column(
@@ -830,7 +852,10 @@ private fun LookSliderRow(
             IconButton(
                 onClick = {
                     val next = stepped(value - 0.01f)
-                    if (next != value) onValueChange(next)
+                    if (next != value) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onValueChange(next)
+                    }
                 },
                 modifier = Modifier
                     .size(48.dp)
@@ -844,12 +869,28 @@ private fun LookSliderRow(
                 )
             }
             Slider(
-                value = value.coerceIn(range.start, range.endInclusive),
+                value = shownValue,
                 onValueChange = { raw ->
-                    val next = stepped(raw)
+                    val next = raw.coerceIn(range.start, range.endInclusive)
+                    if (dragValue == null) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    dragValue = next
                     if (next != value) onValueChange(next)
                 },
+                onValueChangeFinished = { dragValue = null },
                 valueRange = range,
+                thumb = {
+                    // Material's pressed-state halo reads as a box over this
+                    // narrow deck. Keep the thumb itself visible without the
+                    // expanding press overlay.
+                    Box(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .shadow(2.dp, CircleShape, clip = false)
+                            .background(Color.White, CircleShape)
+                    )
+                },
                 modifier = Modifier
                     .weight(1f)
                     .height(36.dp)
@@ -858,7 +899,10 @@ private fun LookSliderRow(
             IconButton(
                 onClick = {
                     val next = stepped(value + 0.01f)
-                    if (next != value) onValueChange(next)
+                    if (next != value) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onValueChange(next)
+                    }
                 },
                 modifier = Modifier
                     .size(48.dp)
