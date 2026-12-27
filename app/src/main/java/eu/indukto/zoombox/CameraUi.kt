@@ -650,18 +650,31 @@ private fun CenteredEvSlider(
     modifier: Modifier = Modifier
 ) {
     val amber = Color(0xFFFBBF24)
+    // While dragging, show the live value so the thumb tracks the finger;
+    // when it settles (double-tap reset, external change) glide to the target.
+    var dragging by remember { mutableStateOf(false) }
+    val animatedValue by animateFloatAsState(
+        targetValue = value,
+        animationSpec = tween(durationMillis = 180),
+        label = "ev_slider_value"
+    )
     Box(
         modifier = modifier.fillMaxWidth().height(40.dp),
         contentAlignment = Alignment.Center
     ) {
         Slider(
-            value = value,
+            value = if (dragging) value else animatedValue,
             onValueChange = {
-                val clean = (kotlin.math.round(it * 10f) / 10f).coerceIn(-3f, 3f)
+                // Continuous drag (no discrete stops): steps = 59 made the
+                // thumb and amber band hop 0.1 EV at a time. Report 0.01 EV
+                // rounded values so the flow stays clean without visibly
+                // quantizing the motion.
+                dragging = true
+                val clean = (kotlin.math.round(it * 100f) / 100f).coerceIn(-3f, 3f)
                 if (clean != value) onValueChange(clean)
             },
+            onValueChangeFinished = { dragging = false },
             valueRange = -3f..3f,
-            steps = 59,
             modifier = Modifier.fillMaxWidth(),
             thumb = {
                 Box(
@@ -758,9 +771,24 @@ private fun ColorPlot(
     modifier: Modifier = Modifier
 ) {
     var size by remember { mutableStateOf(IntSize.Zero) }
+    // Presets glide the cursor to their cell; a finger drag bypasses the
+    // animation so the cursor stays under the touch.
+    var dragging by remember { mutableStateOf(false) }
+    val animatedTemperature by animateFloatAsState(
+        targetValue = temperature,
+        animationSpec = tween(durationMillis = 180),
+        label = "wb_temperature"
+    )
+    val animatedTint by animateFloatAsState(
+        targetValue = tint,
+        animationSpec = tween(durationMillis = 180),
+        label = "wb_tint"
+    )
+    val shownTemperature = if (dragging) temperature else animatedTemperature
+    val shownTint = if (dragging) tint else animatedTint
 
-    val xFraction = ((temperature + 2f) / 4f).coerceIn(0f, 1f)
-    val yFraction = (1f - (tint + 2f) / 4f).coerceIn(0f, 1f)
+    val xFraction = ((shownTemperature + 2f) / 4f).coerceIn(0f, 1f)
+    val yFraction = (1f - (shownTint + 2f) / 4f).coerceIn(0f, 1f)
 
     // pointerInput(Unit) launches its coroutine once and outlives a single
     // composition. Reading xFraction / yFraction directly inside the
@@ -772,22 +800,18 @@ private fun ColorPlot(
     val currentYFraction by rememberUpdatedState(yFraction)
     val currentOnValueChange by rememberUpdatedState(onValueChange)
 
-    // Snap-to-grid step for both axes. Picked so the 9x9 stop grid lines up
-    // with the presets below (Auto = 0/0, Daylight = 0.5/0, Tungsten = -1.5/-0.5)
-    // and gives 81 discrete positions inside the -2..+2 design space.
-    val colorStep = 0.5f
-    fun snap(value: Float): Float =
-        (kotlin.math.round(value / colorStep) * colorStep).coerceIn(-2f, 2f)
-
-    // Map a box-pixel coordinate to (temperature, tint). Each gesture
-    // anchors the cursor at its current box position with a finger-based
-    // offset, so consecutive touches don't teleport the selector.
+    // Map a box-pixel coordinate to (temperature, tint) continuously. The
+    // old 0.5-stop snap made the cursor hop between cells while dragging;
+    // the grid lines stay as a visual guide, and values are rounded to 0.01
+    // only to keep float noise out of the StateFlow.
     fun emitAtPosition(position: Offset) {
         if (size.width > 0 && size.height > 0) {
             val currentX = position.x.coerceIn(0f, size.width.toFloat())
             val currentY = position.y.coerceIn(0f, size.height.toFloat())
-            val newTemp = snap((currentX / size.width.toFloat()) * 4f - 2f)
-            val newTint = snap((1f - currentY / size.height.toFloat()) * 4f - 2f)
+            val rawTemp = ((currentX / size.width.toFloat()) * 4f - 2f).coerceIn(-2f, 2f)
+            val rawTint = ((1f - currentY / size.height.toFloat()) * 4f - 2f).coerceIn(-2f, 2f)
+            val newTemp = kotlin.math.round(rawTemp * 100f) / 100f
+            val newTint = kotlin.math.round(rawTint * 100f) / 100f
             currentOnValueChange(newTemp, newTint)
         }
     }
@@ -806,6 +830,7 @@ private fun ColorPlot(
                     // Unconditional consume: prevent sibling gesture detectors
                     // from receiving events even before size has been laid out.
                     down.consume()
+                    dragging = true
                     // Capture the cursor's current box position plus the
                     // offset from where the finger pressed. The selector
                     // never resets between gestures -- only finger movement
@@ -815,15 +840,19 @@ private fun ColorPlot(
                     val cursorStartY = currentYFraction * size.height.toFloat()
                     val pressOffsetX = down.position.x - cursorStartX
                     val pressOffsetY = down.position.y - cursorStartY
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) break
-                        emitAtPosition(Offset(
-                            change.position.x - pressOffsetX,
-                            change.position.y - pressOffsetY
-                        ))
-                        change.consume()
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            emitAtPosition(Offset(
+                                change.position.x - pressOffsetX,
+                                change.position.y - pressOffsetY
+                            ))
+                            change.consume()
+                        }
+                    } finally {
+                        dragging = false
                     }
                 }
             }
