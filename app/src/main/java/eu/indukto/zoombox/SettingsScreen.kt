@@ -47,6 +47,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Close
@@ -97,10 +99,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import eu.indukto.zoombox.ui.theme.UiStyle
 import eu.indukto.zoombox.zoom.AspectRatio
 import kotlin.math.abs
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import eu.indukto.zoombox.zoom.CaptureExtension
 
@@ -191,6 +193,7 @@ private fun SettingsContent(
     val showGalleryFrame by viewModel.showGalleryFrame.collectAsState()
     val showGridLines by viewModel.showGridLines.collectAsState()
     val shutterSoundEnabled by viewModel.shutterSoundEnabled.collectAsState()
+    val uiStyle by viewModel.uiStyle.collectAsState()
     val doubleExposureActive by viewModel.doubleExposureActive.collectAsState()
     val selfTimerMode by viewModel.selfTimerMode.collectAsState()
     val flashMode by viewModel.flashMode.collectAsState()
@@ -233,13 +236,12 @@ private fun SettingsContent(
     val listState = rememberLazyListState()
     val overscroll = remember { Animatable(0f) }
     val maxOverscroll = with(LocalDensity.current) { 48.dp.toPx() }
-    // Spring back job shared by drag-release and fling-at-edge. A fling that
-    // runs into an edge gets no onPreFling afterward, so each SideEffect frame
-    // re-arms a short settle timer that springs back once the fling stops.
+    // Spring back job shared by drag-release and fling-at-edge. The fling
+    // completion callback settles the stretch once, without delaying the list.
     val settleJob = remember { arrayOfNulls<Job>(1) }
     val settleSpec = spring<Float>(
         dampingRatio = Spring.DampingRatioMediumBouncy,
-        stiffness = Spring.StiffnessLow
+        stiffness = Spring.StiffnessMedium
     )
     val rubberBandConnection = remember(overscroll, maxOverscroll, scope, listState) {
         object : NestedScrollConnection {
@@ -269,12 +271,6 @@ private fun SettingsContent(
                     .coerceIn(-maxOverscroll, maxOverscroll)
                 settleJob[0]?.cancel()
                 scope.launch { overscroll.snapTo(target) }
-                if (source == NestedScrollSource.SideEffect) {
-                    settleJob[0] = scope.launch {
-                        delay(48)
-                        overscroll.animateTo(0f, settleSpec)
-                    }
-                }
                 return Offset.Zero
             }
 
@@ -283,16 +279,25 @@ private fun SettingsContent(
                 val atEdge = (available.y > 0f && !listState.canScrollBackward) ||
                     (available.y < 0f && !listState.canScrollForward)
                 if (atEdge && abs(available.y) > 120f) {
-                    // Flick starting at an edge: bend into the velocity, then
-                    // spring back and swallow the velocity so the list does
-                    // not jerk to a stop.
+                    // Settle outside the nested-scroll callback so the edge
+                    // animation cannot hold up the list's fling pipeline.
                     val kick = (available.y * 0.07f).coerceIn(-maxOverscroll, maxOverscroll)
-                    overscroll.animateTo(kick, tween(90, easing = FastOutSlowInEasing))
-                    overscroll.animateTo(0f, settleSpec)
+                    settleJob[0] = scope.launch {
+                        overscroll.animateTo(kick, tween(90, easing = FastOutSlowInEasing))
+                        overscroll.animateTo(0f, settleSpec)
+                    }
                     return available
                 }
                 if (overscroll.value != 0f) {
-                    overscroll.animateTo(0f, settleSpec)
+                    settleJob[0] = scope.launch { overscroll.animateTo(0f, settleSpec) }
+                }
+                return Velocity.Zero
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                if (overscroll.value != 0f) {
+                    settleJob[0]?.cancel()
+                    settleJob[0] = scope.launch { overscroll.animateTo(0f, settleSpec) }
                 }
                 return Velocity.Zero
             }
@@ -422,6 +427,16 @@ private fun SettingsContent(
                                 onCheckedChange = { enabled ->
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     viewModel.setShutterSoundEnabled(enabled)
+                                }
+                            )
+                            // Same two styles as the first-run picker, so a user
+                            // can switch between Glass and Material without a
+                            // reinstall.
+                            InterfaceStyleBlock(
+                                selected = uiStyle,
+                                onSelect = { style ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    viewModel.setUiStyle(style)
                                 }
                             )
                         }
@@ -1109,6 +1124,37 @@ private fun ResolutionBlock(
             )
         }
     }
+    }
+}
+
+@Composable
+private fun InterfaceStyleBlock(
+    selected: UiStyle,
+    onSelect: (UiStyle) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SegmentedBlockHeader(
+            icon = when (selected) {
+                UiStyle.GLASS -> Icons.Rounded.BlurOn
+                UiStyle.MATERIAL -> Icons.Rounded.AutoAwesome
+            },
+            label = stringResource(R.string.ui_style_label)
+        )
+        SettingsSegmentedPill(
+            options = UiStyle.entries,
+            selected = selected,
+            onSelect = onSelect,
+            itemTag = { style -> "ui_style_chip_${style.name}" },
+            compact = true
+        ) { style, isSelected ->
+            Text(
+                text = stringResource(style.labelRes),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (isSelected) SettingsTextPrimary else SettingsTextSecondary,
+                maxLines = 1
+            )
+        }
     }
 }
 

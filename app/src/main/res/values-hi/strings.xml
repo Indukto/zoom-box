@@ -40,6 +40,24 @@
     <string name="splash_open_settings">सेटिंग खोलें</string>
     <string name="splash_footer">Zoom Cam · %1$s</string>
 
+    <string name="onboarding_section_permissions">अनुमतियाँ</string>
+    <string name="onboarding_section_appearance">रूप</string>
+    <string name="onboarding_section_storage">संग्रहण</string>
+    <string name="onboarding_camera_title">कैमरा</string>
+    <string name="onboarding_camera_desc">फ़ोटो का पूर्वावलोकन और कैप्चर करने के लिए आवश्यक</string>
+    <string name="onboarding_storage_title">फ़ोटो और संग्रहण</string>
+    <string name="onboarding_storage_desc">पुनः इंस्टॉल के बाद भी सभी कैप्चर रखें और देखें</string>
+    <string name="onboarding_status_granted">दी गई</string>
+    <string name="onboarding_status_required">आवश्यक</string>
+    <string name="onboarding_status_optional">वैकल्पिक</string>
+    <string name="onboarding_status_settings">सेटिंग</string>
+    <string name="onboarding_folder_title">ऐप फ़ोल्डर</string>
+    <string name="onboarding_folder_path">Pictures/ZoomBoxCamera</string>
+    <string name="onboarding_privacy_title">निजी और ऑफ़लाइन</string>
+    <string name="onboarding_privacy_desc">इंटरनेट अनुमति नहीं, विज्ञापन नहीं, फ़ोटो डिवाइस पर ही रहती हैं</string>
+    <string name="onboarding_allow_camera">कैमरा सक्षम करें</string>
+    <string name="onboarding_allow_storage">संग्रहण की अनुमति दें</string>
+
     <string name="film_style">फिल्म स्टाइल</string>
     <string name="film_style_count">%1$d स्टाइल — लागू करने के लिए टैप करें</string>
     <string name="film_style_new">नया लुक</string>

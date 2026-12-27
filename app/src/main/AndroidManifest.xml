@@ -3,15 +3,14 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <!--
-        Deliberately NO media-library permission. The gallery reads only the
-        photos this installation created: MediaStore rows we inserted ourselves
-        (implicit app-uid ownership) plus the app-private working copies under
-        getExternalFilesDir(Pictures). READ_MEDIA_IMAGES / READ_EXTERNAL_STORAGE
-        would only add visibility into rows owned by other apps or by a previous
-        install, and Google Play restricts those permissions to apps whose core
-        purpose is broad photo access. Photos written by a previous install stay
-        reachable through the system gallery and file manager.
+        Media-library read access lets the gallery keep showing photos in
+        Pictures/ZoomBoxCamera that were saved by a previous install or copied
+        into the folder externally. The app still uses MediaStore for public
+        gallery files and keeps private working copies under
+        getExternalFilesDir(Pictures).
     -->
 
     <uses-feature android:name="android.hardware.camera" android:required="true" />

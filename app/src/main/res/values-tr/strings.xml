@@ -40,6 +40,24 @@
     <string name="splash_open_settings">AYARLARI AÇ</string>
     <string name="splash_footer">Zoom Cam · %1$s</string>
 
+    <string name="onboarding_section_permissions">İzinler</string>
+    <string name="onboarding_section_appearance">Görünüm</string>
+    <string name="onboarding_section_storage">Depolama</string>
+    <string name="onboarding_camera_title">Kamera</string>
+    <string name="onboarding_camera_desc">Fotoğrafları önizlemek ve çekmek için gerekli</string>
+    <string name="onboarding_storage_title">Fotoğraflar ve depolama</string>
+    <string name="onboarding_storage_desc">Yeniden yüklemeden sonra bile tüm çekimleri saklayın ve görüntüleyin</string>
+    <string name="onboarding_status_granted">Verildi</string>
+    <string name="onboarding_status_required">Gerekli</string>
+    <string name="onboarding_status_optional">İsteğe bağlı</string>
+    <string name="onboarding_status_settings">Ayarlar</string>
+    <string name="onboarding_folder_title">Uygulama klasörü</string>
+    <string name="onboarding_folder_path">Pictures/ZoomBoxCamera</string>
+    <string name="onboarding_privacy_title">Gizli ve çevrimdışı</string>
+    <string name="onboarding_privacy_desc">İnternet izni yok, reklam yok, fotoğraflar cihazda kalır</string>
+    <string name="onboarding_allow_camera">KAMERAYI ETKİNLEŞTİR</string>
+    <string name="onboarding_allow_storage">DEPOLAMAYA İZİN VER</string>
+
     <string name="film_style">Film Stili</string>
     <string name="film_style_count">%1$d stil — uygulamak için dokunun</string>
     <string name="film_style_new">Yeni Görünüm</string>

@@ -12,11 +12,14 @@ package eu.indukto.zoombox
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.camera.core.ImageCapture
 import androidx.core.content.ContextCompat
@@ -25,6 +28,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.EaseInOutCubic
@@ -294,12 +298,12 @@ private fun auxGlassBorder(active: Boolean = false): Brush = Brush.linearGradien
 /**
  * Shared chrome modifier for the round aux buttons (40/56 dp). Liquid glass
  * draws the bottom-right sheen + AGSL rim; Material 3 Expressive swaps both
- * for a flat tonal container so the button reads as a Material surface.
+ * for white discs with dark glyphs, in every state (active included).
  */
 @Composable
 private fun Modifier.auxGlass(active: Boolean = false): Modifier =
     if (LocalUiStyle.current == UiStyle.MATERIAL) {
-        this.materialChrome(CircleShape, UiChrome.control(active))
+        this.materialChrome(CircleShape, Color.White)
     } else {
         this
             .clip(CircleShape)
@@ -320,7 +324,8 @@ private fun Modifier.auxGlass(active: Boolean = false): Modifier =
 internal fun Modifier.deckGlass(active: Boolean = false): Modifier =
     if (LocalUiStyle.current == UiStyle.MATERIAL) {
         val shape = MaterialTheme.shapes.large
-        this.materialChrome(shape, UiChrome.control(active))
+        // Flat #1C1C1E tile from the main-screen spec.
+        this.materialChrome(shape, if (active) UiChrome.control(true) else Color(0xFF1C1C1E))
     } else {
         this
             .clip(RoundedCornerShape(14.dp))
@@ -642,7 +647,8 @@ private fun lookDisplayName(viewModel: CameraViewModel, lookId: String): String 
  * (-3..3 EV in 1/10 steps); M3 handles tap-to-set, drag, ripple, and
  * accessibility. Double-tapping the thumb circle resets to 0 EV. Reported
  * values are re-quantized to kill float drift (0.30000004) and keep the
- * exact center reading exactly 0.
+ * exact center reading exactly 0. In Material style the band is flat white
+ * with no center detent line, matching the rest of the tonal chrome.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -652,48 +658,43 @@ private fun CenteredEvSlider(
     modifier: Modifier = Modifier
 ) {
     val amber = Color(0xFFFBBF24)
-    // While dragging, show the live value so the thumb tracks the finger;
-    // when it settles (double-tap reset, external change) glide to the target.
-    var dragging by remember { mutableStateOf(false) }
-    val animatedValue by animateFloatAsState(
-        targetValue = value,
-        animationSpec = tween(durationMillis = 180),
-        label = "ev_slider_value"
-    )
+    // Material chrome is black and white: white thumb and white band.
+    val expressive = LocalUiStyle.current == UiStyle.MATERIAL
+    val currentValue by rememberUpdatedState(value)
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
     Box(
         modifier = modifier.fillMaxWidth().height(40.dp),
         contentAlignment = Alignment.Center
     ) {
         androidx.compose.runtime.CompositionLocalProvider(LocalRippleConfiguration provides null) {
             Slider(
-                value = if (dragging) value else animatedValue,
+                value = value,
                 onValueChange = {
-                    // Continuous drag (no discrete stops): steps = 59 made the
-                    // thumb and amber band hop 0.1 EV at a time. Report 0.01 EV
-                    // rounded values so the flow stays clean without visibly
-                    // quantizing the motion.
-                    dragging = true
-                    val clean = (kotlin.math.round(it * 100f) / 100f).coerceIn(-3f, 3f)
-                    if (clean != value) onValueChange(clean)
+                    // Keep the original 0.1 EV cadence to limit live preview updates.
+                    val clean = (kotlin.math.round(it * 10f) / 10f).coerceIn(-3f, 3f)
+                    if (clean != currentValue) currentOnValueChange(clean)
                 },
-                onValueChangeFinished = { dragging = false },
                 valueRange = -3f..3f,
+                steps = 59,
                 modifier = Modifier.fillMaxWidth(),
                 thumb = {
                     Box(
                         modifier = Modifier
                             .size(22.dp)
-                            .pointerInput(value) {
+                            .pointerInput(Unit) {
                                 detectTapGestures(
                                     onDoubleTap = {
-                                        if (value != 0f) onValueChange(0f)
+                                        if (currentValue != 0f) {
+                                            currentOnValueChange(0f)
+                                        }
                                     }
                                 )
                             }
                             .background(Color.White, CircleShape)
                             .border(
                                 2.dp,
-                                if (value != 0f) amber else Color.White.copy(alpha = 0.4f),
+                                if (expressive) Color.White
+                                else if (value != 0f) amber else Color.White.copy(alpha = 0.4f),
                                 CircleShape
                             )
                     )
@@ -712,7 +713,8 @@ private fun CenteredEvSlider(
                                     RoundedCornerShape(5.dp)
                                 )
                         )
-                        // Amber band from the center detent out to the thumb
+                        // Amber band from the center detent out to the thumb.
+                        // Material style fills flat white: no gradient.
                         val bandStart = minOf(0.5f, fraction)
                         val bandEnd = maxOf(0.5f, fraction)
                         if (bandEnd - bandStart > 0.001f) {
@@ -722,24 +724,33 @@ private fun CenteredEvSlider(
                                     .offset(x = maxWidth * bandStart)
                                     .width(maxWidth * (bandEnd - bandStart))
                                     .fillMaxHeight()
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            listOf(amber, Color(0xFFD97706))
-                                        ),
-                                        RoundedCornerShape(5.dp)
+                                    .then(
+                                        if (expressive) {
+                                            Modifier.background(Color.White, RoundedCornerShape(5.dp))
+                                        } else {
+                                            Modifier.background(
+                                                Brush.horizontalGradient(
+                                                    listOf(amber, Color(0xFFD97706))
+                                                ),
+                                                RoundedCornerShape(5.dp)
+                                            )
+                                        }
                                     )
                             )
                         }
-                        // Center (0 EV) detent
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .size(width = 2.dp, height = 14.dp)
-                                .background(
-                                    Color.White.copy(alpha = 0.5f),
-                                    RoundedCornerShape(1.dp)
-                                )
-                        )
+                        // Center (0 EV) detent. Omitted in Material style,
+                        // where the flat track reads as one continuous bar.
+                        if (!expressive) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .size(width = 2.dp, height = 14.dp)
+                                    .background(
+                                        Color.White.copy(alpha = 0.5f),
+                                        RoundedCornerShape(1.dp)
+                                    )
+                            )
+                        }
                     }
                 }
             )
@@ -757,11 +768,15 @@ private fun PresetButton(
     // Circle reusing the aux-button chrome: glass sheen + rim, or a flat tonal
     // fill in the expressive style; amber when selected. 40 dp per the Figma
     // preset ellipses.
+    val haptic = LocalHapticFeedback.current
     Box(
         modifier = modifier
             .size(40.dp)
             .auxGlass(active = isSelected)
-            .clickable { onClick() },
+            .clickable {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onClick()
+            },
         contentAlignment = Alignment.Center,
         content = content
     )
@@ -775,84 +790,50 @@ private fun ColorPlot(
     modifier: Modifier = Modifier
 ) {
     var size by remember { mutableStateOf(IntSize.Zero) }
-    // Presets glide the cursor to their cell; a finger drag bypasses the
-    // animation so the cursor stays under the touch.
+    var cursorTemperature by remember { mutableFloatStateOf(temperature) }
+    var cursorTint by remember { mutableFloatStateOf(tint) }
     var dragging by remember { mutableStateOf(false) }
-    val animatedTemperature by animateFloatAsState(
-        targetValue = temperature,
-        animationSpec = tween(durationMillis = 180),
-        label = "wb_temperature"
-    )
-    val animatedTint by animateFloatAsState(
-        targetValue = tint,
-        animationSpec = tween(durationMillis = 180),
-        label = "wb_tint"
-    )
-    val shownTemperature = if (dragging) temperature else animatedTemperature
-    val shownTint = if (dragging) tint else animatedTint
+    LaunchedEffect(temperature, tint, dragging) {
+        if (!dragging) {
+            cursorTemperature = temperature
+            cursorTint = tint
+        }
+    }
 
-    val xFraction = ((shownTemperature + 2f) / 4f).coerceIn(0f, 1f)
-    val yFraction = (1f - (shownTint + 2f) / 4f).coerceIn(0f, 1f)
-
-    // pointerInput(Unit) launches its coroutine once and outlives a single
-    // composition. Reading xFraction / yFraction directly inside the
-    // awaitEachGesture block would freeze them at the values from the first
-    // launch and reset the cursor to (0, 0) on every re-press. rememberUpdatedState
-    // exposes the latest parameter values to the long-running coroutine without
-    // restarting it on each state change (which would kill ongoing gestures).
-    val currentXFraction by rememberUpdatedState(xFraction)
-    val currentYFraction by rememberUpdatedState(yFraction)
     val currentOnValueChange by rememberUpdatedState(onValueChange)
 
-    // Map a box-pixel coordinate to (temperature, tint) continuously. The
-    // old 0.5-stop snap made the cursor hop between cells while dragging;
-    // the grid lines stay as a visual guide, and values are rounded to 0.01
-    // only to keep float noise out of the StateFlow.
+    val colorStep = 0.1f
+    fun snap(value: Float): Float =
+        (kotlin.math.round(value / colorStep) * colorStep).coerceIn(-2f, 2f)
+
     fun emitAtPosition(position: Offset) {
         if (size.width > 0 && size.height > 0) {
-            val currentX = position.x.coerceIn(0f, size.width.toFloat())
-            val currentY = position.y.coerceIn(0f, size.height.toFloat())
-            val rawTemp = ((currentX / size.width.toFloat()) * 4f - 2f).coerceIn(-2f, 2f)
-            val rawTint = ((1f - currentY / size.height.toFloat()) * 4f - 2f).coerceIn(-2f, 2f)
-            val newTemp = kotlin.math.round(rawTemp * 100f) / 100f
-            val newTint = kotlin.math.round(rawTint * 100f) / 100f
-            currentOnValueChange(newTemp, newTint)
+            val x = position.x.coerceIn(0f, size.width.toFloat()) / size.width.toFloat()
+            val y = position.y.coerceIn(0f, size.height.toFloat()) / size.height.toFloat()
+            val nextTemperature = snap(x * 4f - 2f)
+            val nextTint = snap((1f - y) * 4f - 2f)
+            cursorTemperature = nextTemperature
+            cursorTint = nextTint
+            currentOnValueChange(nextTemperature, nextTint)
         }
     }
 
     Box(
         modifier = modifier
             .onSizeChanged { size = it }
-            .pointerInput(Unit) {                // Unified press-then-drag handler:
-                //   1. Touch-down snaps the cursor instantly to the clicked
-                //      cell (no touch-slop wait -- fires on awaitFirstDown).
-                //   2. Each subsequent pointer event tracks the finger
-                //      across cells, emitting a snapped position per step.
-                //   3. On release the cursor stays where the finger lifted.
+            .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    // Unconditional consume: prevent sibling gesture detectors
-                    // from receiving events even before size has been laid out.
                     down.consume()
+                    if (size.width <= 0 || size.height <= 0) return@awaitEachGesture
                     dragging = true
-                    // Capture the cursor's current box position plus the
-                    // offset from where the finger pressed. The selector
-                    // never resets between gestures -- only finger movement
-                    // walks the cursor, by an amount equal to the finger's
-                    // path. Repeat touches just re-anchor the offset.
-                    val cursorStartX = currentXFraction * size.width.toFloat()
-                    val cursorStartY = currentYFraction * size.height.toFloat()
-                    val pressOffsetX = down.position.x - cursorStartX
-                    val pressOffsetY = down.position.y - cursorStartY
                     try {
+                        emitAtPosition(down.position)
                         while (true) {
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            emitAtPosition(change.position)
                             if (!change.pressed) break
-                            emitAtPosition(Offset(
-                                change.position.x - pressOffsetX,
-                                change.position.y - pressOffsetY
-                            ))
                             change.consume()
                         }
                     } finally {
@@ -911,8 +892,8 @@ private fun ColorPlot(
                 )
             }
 
-            val xPos = xFraction * size.width
-            val yPos = yFraction * size.height
+            val xPos = ((cursorTemperature + 2f) / 4f).coerceIn(0f, 1f) * size.width
+            val yPos = (1f - (cursorTint + 2f) / 4f).coerceIn(0f, 1f) * size.height
 
             val pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
             // Horizontal dashed line
@@ -959,6 +940,10 @@ internal fun WhiteBalancePanel(
     headerActions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {}
 ) {
     val expressive = LocalUiStyle.current == UiStyle.MATERIAL
+    // Material presets are white discs like the aux buttons, so the glyph ink
+    // stays dark in every state.
+    val presetInk = if (expressive) Color.Black else Color.White
+    val presetSelectedInk = if (expressive) Color.Black else Color(0xFFFBBF24)
     Column(modifier = Modifier.fillMaxWidth()) {
         // Title row: "Color Balance" Inter Bold 14 white left, X right.
         Row(
@@ -993,11 +978,11 @@ internal fun WhiteBalancePanel(
                     .height(83.dp)
                     .then(
                         if (expressive) {
-                            // Flat plot well one tone below the panel card.
+                            // Black plot well on the black panel card.
                             Modifier
                                 .clip(RoundedCornerShape(7.dp))
                                 .background(
-                                    UiChrome.lowest,
+                                    Color.Black,
                                     RoundedCornerShape(7.dp)
                                 )
                         } else {
@@ -1022,7 +1007,7 @@ internal fun WhiteBalancePanel(
                     ) {
                         Text(
                             text = stringResource(R.string.wb_auto_label),
-                            color = if (temperature == 0f && tint == 0f) Color(0xFFFBBF24) else Color.White,
+                            color = if (temperature == 0f && tint == 0f) presetSelectedInk else presetInk,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -1036,7 +1021,7 @@ internal fun WhiteBalancePanel(
                         Icon(
                             imageVector = Icons.Rounded.WbSunny,
                             contentDescription = stringResource(R.string.wb_preset_daylight),
-                            tint = if (temperature == 0.5f && tint == 0.5f) Color(0xFFFBBF24) else Color.White,
+                            tint = if (temperature == 0.5f && tint == 0.5f) presetSelectedInk else presetInk,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -1050,7 +1035,7 @@ internal fun WhiteBalancePanel(
                         Icon(
                             imageVector = Icons.Rounded.Lightbulb,
                             contentDescription = stringResource(R.string.wb_preset_incandescent),
-                            tint = if (temperature == -1.5f && tint == -0.5f) Color(0xFFFBBF24) else Color.White,
+                            tint = if (temperature == -1.5f && tint == -0.5f) presetSelectedInk else presetInk,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -1063,7 +1048,7 @@ internal fun WhiteBalancePanel(
                         Icon(
                             imageVector = Icons.Rounded.Cloud,
                             contentDescription = stringResource(R.string.wb_preset_shade),
-                            tint = if (temperature == 1f && tint == 0.5f) Color(0xFFFBBF24) else Color.White,
+                            tint = if (temperature == 1f && tint == 0.5f) presetSelectedInk else presetInk,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -1209,7 +1194,6 @@ private fun LiveColorPanel(viewModel: CameraViewModel, hazeState: HazeState) {
             onValueChange = { tempVal, tintVal ->
                 viewModel.setTemperature(tempVal)
                 viewModel.setTint(tintVal)
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             },
             headerActions = {
                 MorphedPanelHeaderButton(
@@ -1233,7 +1217,6 @@ private fun LiveExposurePanel(viewModel: CameraViewModel, hazeState: HazeState) 
             exposure = exposure,
             onValueChange = { value ->
                 viewModel.setExposure(value)
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             },
             headerActions = {
                 MorphedPanelHeaderButton(
@@ -1271,8 +1254,8 @@ internal fun MorphedPanelChrome(
             .clip(shape)
             .then(
                 if (expressive) {
-                    // Flat tonal card, one step above the black viewfinder.
-                    Modifier.materialChrome(shape, UiChrome.container())
+                    // Black card with white content, matching the bubble.
+                    Modifier.materialChrome(shape, Color.Black)
                 } else {
                     Modifier
                         .hazeEffect(state = hazeState, style = PanelHazeStyle)
@@ -1338,7 +1321,8 @@ internal fun FloatingBubbleRow(
             .clip(bubbleShape)
             .then(
                 if (expressive) {
-                    Modifier.materialChrome(bubbleShape, UiChrome.container())
+                    // Main-screen spec: black pill, white glyphs, white lens disc.
+                    Modifier.materialChrome(bubbleShape, Color.Black)
                 } else {
                     // True backdrop blur over the live video (spec
                     // `bubble-surface`: black 20% + blur). Both preview paths
@@ -1372,7 +1356,8 @@ internal fun FloatingBubbleRow(
             Icon(
                 imageVector = Icons.Rounded.Thermostat,
                 contentDescription = stringResource(R.string.temperature_label),
-                tint = if (temperature != 0f || tint != 0f) Color(0xFFFBBF24) else Color.White,
+                tint = if (expressive) Color.White
+                else if (temperature != 0f || tint != 0f) Color(0xFFFBBF24) else Color.White,
                 modifier = Modifier.size(22.dp).rotate(controlAngle)
             )
         }
@@ -1380,7 +1365,7 @@ internal fun FloatingBubbleRow(
         // the bottom-right sheen over the grey tint; the expressive style
         // gets a flat container one tone above the bubble.
         val pillChrome = if (expressive) {
-            Modifier.materialChrome(RoundedCornerShape(26.dp), UiChrome.control())
+            Modifier.materialChrome(RoundedCornerShape(26.dp), Color.White)
         } else {
             Modifier
                 .background(
@@ -1429,7 +1414,8 @@ internal fun FloatingBubbleRow(
                 // when isFrontCamera so the click is a no-op either way.
                 Text(
                     text = stringResource(R.string.front_lens_label),
-                    color = Color.White.copy(alpha = 0.55f),
+                    color = if (expressive) Color.Black.copy(alpha = 0.55f)
+                    else Color.White.copy(alpha = 0.55f),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
@@ -1439,7 +1425,7 @@ internal fun FloatingBubbleRow(
             } else {
                 Text(
                     text = effectiveFocalLength.toString(),
-                    color = Color.White,
+                    color = if (expressive) Color.Black else Color.White,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
@@ -1459,12 +1445,14 @@ internal fun FloatingBubbleRow(
             Icon(
                 imageVector = Icons.Rounded.WbSunny,
                 contentDescription = stringResource(R.string.exposure_label),
-                tint = if (exposure != 0f) Color(0xFFFBBF24) else Color.White,
+                tint = if (expressive) Color.White
+                else if (exposure != 0f) Color(0xFFFBBF24) else Color.White,
                 modifier = Modifier.size(20.dp).rotate(controlAngle)
             )
             Text(
                 text = exposure.toInt().toString(),
-                color = if (exposure != 0f) Color(0xFFFBBF24) else Color.White,
+                color = if (expressive) Color.White
+                else if (exposure != 0f) Color(0xFFFBBF24) else Color.White,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 // Tabular with the focal pill beside it: both numbers sit in
@@ -1580,12 +1568,31 @@ private fun CameraUiContent(
     val aspectRatio by viewModel.aspectRatio.collectAsState()
 
     val cameraPermissionState = rememberPermissionState(android.Manifest.permission.CAMERA)
-
-    // The gallery reads only photos this installation created (app-owned
-    // MediaStore rows plus the private working copies), so no media-library
-    // permission is requested. Keyed on the camera grant so the first scan
-    // happens once the camera UI is actually up.
-    LaunchedEffect(cameraPermissionState.status.isGranted) {
+    // API 33+ splits gallery read access into a media-specific permission;
+    // older installs still ask for READ_EXTERNAL_STORAGE.
+    val storagePermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        android.Manifest.permission.READ_MEDIA_IMAGES
+    } else {
+        android.Manifest.permission.READ_EXTERNAL_STORAGE
+    }
+    val storagePermissionState = rememberPermissionState(storagePermission)
+    var storagePermissionRequested by androidx.compose.runtime.saveable.rememberSaveable {
+        mutableStateOf(false)
+    }
+    // One tap asks for camera and storage together, so storage is always
+    // requested and the user does not have to tap its optional row first.
+    val requestCameraAndStorageLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        cameraPermissionRequested = true
+        storagePermissionRequested = true
+    }
+    // Keyed on both grants so the first scan happens once the camera UI is
+    // actually up and re-runs if the user later allows the media library.
+    LaunchedEffect(
+        cameraPermissionState.status.isGranted,
+        storagePermissionState.status.isGranted
+    ) {
         viewModel.loadPhotos(context)
     }
 
@@ -1750,6 +1757,10 @@ private fun CameraUiContent(
             CameraPermissionOnboarding(
                 showRationale = cameraPermissionState.status.shouldShowRationale,
                 permissionRequested = cameraPermissionRequested,
+                cameraPermissionGranted = cameraPermissionState.status.isGranted,
+                storagePermissionGranted = storagePermissionState.status.isGranted,
+                storageShowRationale = storagePermissionState.status.shouldShowRationale,
+                storagePermissionRequested = storagePermissionRequested,
                 selectedStyle = LocalUiStyle.current,
                 onSelectStyle = { style ->
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -1757,8 +1768,16 @@ private fun CameraUiContent(
                 },
                 onRequestPermission = {
                     cameraPermissionRequested = true
+                    storagePermissionRequested = true
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    cameraPermissionState.launchPermissionRequest()
+                    requestCameraAndStorageLauncher.launch(
+                        arrayOf(android.Manifest.permission.CAMERA, storagePermission)
+                    )
+                },
+                onRequestStoragePermission = {
+                    storagePermissionRequested = true
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    storagePermissionState.launchPermissionRequest()
                 },
                 onOpenSettings = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -1775,481 +1794,6 @@ private fun CameraUiContent(
                 }
             )
         }
-    }
-}
-
-/**
- * First-run style choice. Two equal tiles, so neither option reads as bigger
- * than the other, and short names ("Glass" / "Material") fit on one line.
- */
-@Composable
-private fun OnboardingStylePicker(
-    selected: UiStyle,
-    onSelect: (UiStyle) -> Unit
-) {
-    val typography = MaterialTheme.typography
-    val helper = stringResource(selected.helperRes)
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = stringResource(R.string.ui_style_label),
-            style = typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
-            letterSpacing = 2.sp
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            UiStyle.entries.forEach { style ->
-                UiStyleOption(
-                    label = stringResource(style.labelRes),
-                    icon = when (style) {
-                        UiStyle.GLASS -> Icons.Rounded.BlurOn
-                        UiStyle.MATERIAL -> Icons.Rounded.AutoAwesome
-                    },
-                    selected = style == selected,
-                    onClick = { if (style != selected) onSelect(style) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("ui_style_chip_${style.name}")
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        Text(
-            text = helper,
-            style = typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            // Two lines are reserved so a longer helper cannot move the tiles
-            // when the selection changes.
-            modifier = Modifier.heightIn(min = 34.dp)
-        )
-    }
-}
-
-/**
- * One style tile: tonal fill, an icon in a soft capsule, the short name and a
- * check mark when active. The caller weights both tiles equally.
- */
-@Composable
-private fun UiStyleOption(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(20.dp)
-    val container by animateColorAsState(
-        targetValue = if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
-        label = "ui_style_container"
-    )
-    val content by animateColorAsState(
-        targetValue = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
-        label = "ui_style_content"
-    )
-    Surface(
-        // `selectable` gives the tile the radio-button role, so a screen
-        // reader announces which style is active. The outer clip keeps the
-        // ripple inside the rounded shape.
-        modifier = modifier
-            .heightIn(min = 88.dp)
-            .clip(shape)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
-        shape = shape,
-        color = container,
-        contentColor = content,
-        border = BorderStroke(
-            width = if (selected) 2.dp else 1.dp,
-            color = if (selected) colorScheme.primary else colorScheme.outlineVariant
-        )
-    ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            // No fixed height: a large font scale grows the tile instead of
-            // clipping the name.
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .background(content.copy(alpha = 0.14f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = content,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1
-                )
-            }
-            if (selected) {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = null,
-                    tint = content,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp)
-                        .size(16.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun CameraPermissionOnboarding(
-    showRationale: Boolean = false,
-    permissionRequested: Boolean = false,
-    selectedStyle: UiStyle = UiStyle.GLASS,
-    onSelectStyle: (UiStyle) -> Unit = {},
-    onRequestPermission: () -> Unit,
-    onOpenSettings: () -> Unit = {}
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
-    // Denied with no rationale left: another request is ignored by the OS, so
-    // the primary action must go to the app's system settings page instead.
-    val openSettingsOnly = permissionRequested && !showRationale
-
-    // ── Staggered entrance animation ──────────────────────────────────────
-    // The pulse is skipped in inspection mode (previews and the deterministic
-    // setup screenshot), where an infinite animation would depend on capture
-    // timing.
-    val iconPulse: Float = if (LocalInspectionMode.current) {
-        1f
-    } else {
-        val infiniteTransition = rememberInfiniteTransition(label = "splash_pulse")
-        val pulse by infiniteTransition.animateFloat(
-            initialValue = 1f,
-            targetValue = 1.06f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(1800, easing = EaseInOutCubic),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "icon_pulse"
-        )
-        pulse
-    }
-
-    // Track whether each element has entered for staggered reveal
-    var revealIcon by remember { mutableStateOf(false) }
-    var revealTitle by remember { mutableStateOf(false) }
-    var revealTagline by remember { mutableStateOf(false) }
-    var revealDesc by remember { mutableStateOf(false) }
-    var revealFeatures by remember { mutableStateOf(false) }
-    var revealButton by remember { mutableStateOf(false) }
-    var revealFooter by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        revealIcon = true
-        kotlinx.coroutines.delay(180.milliseconds)
-        revealTitle = true
-        kotlinx.coroutines.delay(160.milliseconds)
-        revealTagline = true
-        kotlinx.coroutines.delay(160.milliseconds)
-        revealDesc = true
-        kotlinx.coroutines.delay(160.milliseconds)
-        revealFeatures = true
-        kotlinx.coroutines.delay(200.milliseconds)
-        revealButton = true
-        kotlinx.coroutines.delay(200.milliseconds)
-        revealFooter = true
-    }
-
-    val enterSpec =
-        fadeIn(tween(500, easing = EaseInOutCubic)) +
-            slideInVertically(tween(500, easing = EaseInOutCubic)) { it / 2 }
-
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = colorScheme.background
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            // ── Subtle radial gradient overlay ────────────────────────────
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            colorScheme.primary.copy(alpha = 0.08f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width / 2f, size.height * 0.42f),
-                        radius = size.maxDimension * 0.7f
-                    )
-                )
-            }
-
-            // ── Main content column ───────────────────────────────────────
-            // Inset-aware so the CTA clears the system bars. The page holds
-            // still: there is no scroll, so a drag on the setup copy does
-            // nothing and the layout never shifts by a few pixels.
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .displayCutoutPadding()
-                    .navigationBarsPadding()
-            ) {
-                // Content takes the free space above the pinned action
-                // column and centres there, so the page stays balanced.
-                // It is measured with an unbounded height: a large font then
-                // grows the tiles instead of squeezing them to zero, and the
-                // page itself never scrolls.
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .wrapContentHeight(
-                            align = Alignment.CenterVertically,
-                            unbounded = true
-                        )
-                        .padding(horizontal = 24.dp, vertical = 28.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                // ── Icon ──────────────────────────────────────────────────
-                AnimatedVisibility(visible = revealIcon, enter = enterSpec) {
-                    Box(
-                        modifier = Modifier
-                            .size(88.dp)
-                            .scale(iconPulse)
-                            .background(colorScheme.surfaceContainerHigh, CircleShape)
-                            .border(2.dp, colorScheme.primary, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.CameraAlt,
-                            contentDescription = stringResource(R.string.retro_camera_icon_desc),
-                            tint = colorScheme.primary,
-                            modifier = Modifier.size(44.dp)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // ── Title ─────────────────────────────────────────────────
-                AnimatedVisibility(visible = revealTitle, enter = enterSpec) {
-                    Text(
-                        text = stringResource(R.string.splash_title),
-                        style = typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = colorScheme.onBackground,
-                        letterSpacing = 3.sp,
-                        fontFamily = Inter,
-                        textAlign = TextAlign.Center
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // ── Tagline ───────────────────────────────────────────────
-                AnimatedVisibility(visible = revealTagline, enter = enterSpec) {
-                    Text(
-                        text = stringResource(R.string.splash_tagline),
-                        style = typography.labelMedium,
-                        color = colorScheme.primary.copy(alpha = 0.8f),
-                        letterSpacing = 4.sp,
-                        fontFamily = Inter,
-                        textAlign = TextAlign.Center
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // ── Description ───────────────────────────────────────────
-                AnimatedVisibility(
-                    visible = revealDesc,
-                    enter = fadeIn(tween(600, easing = EaseInOutCubic)) +
-                        slideInVertically(tween(600, easing = EaseInOutCubic)) { it / 2 }
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (showRationale) R.string.splash_rationale_description
-                            else R.string.splash_description
-                        ),
-                        style = typography.bodyMedium,
-                        color = colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        lineHeight = 24.sp,
-                        modifier = Modifier.padding(horizontal = 12.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                // ── Feature trio + privacy pill ───────────────────────────
-                AnimatedVisibility(
-                    visible = revealFeatures,
-                    enter = fadeIn(tween(600, easing = EaseInOutCubic)) +
-                        slideInVertically(tween(600, easing = EaseInOutCubic)) { it / 2 }
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly
-                        ) {
-                            OnboardingFeature(
-                                icon = Icons.Rounded.Crop,
-                                label = stringResource(R.string.splash_feature_zoom)
-                            )
-                            OnboardingFeature(
-                                icon = Icons.Rounded.Layers,
-                                label = stringResource(R.string.splash_feature_film)
-                            )
-                            OnboardingFeature(
-                                icon = Icons.Rounded.PrivacyTip,
-                                label = stringResource(R.string.splash_feature_offline)
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Surface(
-                            color = colorScheme.secondaryContainer,
-                            shape = RoundedCornerShape(999.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.splash_privacy_note),
-                                style = typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(
-                                    horizontal = 12.dp,
-                                    vertical = 6.dp
-                                ),
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(20.dp))
-                        OnboardingStylePicker(
-                            selected = selectedStyle,
-                            onSelect = onSelectStyle
-                        )
-                    }
-                }
-
-                }
-
-                // ── Button ────────────────────────────────────────────────
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
-                        .padding(bottom = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                AnimatedVisibility(
-                    visible = revealButton,
-                    enter = fadeIn(tween(600, easing = EaseInOutCubic)) +
-                        slideInVertically(tween(600, easing = EaseInOutCubic)) { it / 2 }
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Button(
-                            onClick = if (openSettingsOnly) onOpenSettings else onRequestPermission,
-                            modifier = Modifier
-                                .fillMaxWidth(0.75f)
-                                .height(56.dp)
-                                .testTag("enable_camera_button"),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = colorScheme.primary,
-                                contentColor = colorScheme.onPrimary
-                            )
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    if (openSettingsOnly) R.string.splash_open_settings
-                                    else R.string.enable_camera
-                                ),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
-                                letterSpacing = 1.5.sp
-                            )
-                        }
-                        if (showRationale) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            TextButton(
-                                onClick = onOpenSettings,
-                                modifier = Modifier.testTag("open_settings_button")
-                            ) {
-                                Text(text = stringResource(R.string.splash_open_settings))
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // ── Version footer ────────────────────────────────────────
-                AnimatedVisibility(
-                    visible = revealFooter,
-                    enter = fadeIn(tween(800))
-                ) {
-                    Text(
-                        // Sourced from `versionName` in app/build.gradle.kts via
-                        // BuildConfig.VERSION_NAME. Bump the gradle line and the
-                        // splash footer reacts — see AppVersion.kt for the single
-                        // source-of-truth story.
-                        text = stringResource(R.string.splash_footer, AppVersion.display),
-                        color = colorScheme.primary.copy(alpha = 0.4f),
-                        fontSize = 10.sp,
-                        letterSpacing = 2.sp,
-                        fontFamily = Inter,
-                        textAlign = TextAlign.Center
-                    )
-                }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Single onboarding feature cell: small icon over a two-line-safe label.
- * Fixed width keeps the trio evenly spaced on narrow screens.
- */
-@Composable
-private fun OnboardingFeature(
-    icon: ImageVector,
-    label: String
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier.width(96.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = colorScheme.primary,
-            modifier = Modifier.size(22.dp)
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            maxLines = 2
-        )
     }
 }
 
@@ -2448,6 +1992,8 @@ fun CameraActiveScreen(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    // Material chrome draws white aux discs, so their glyphs go dark.
+    val expressive = LocalUiStyle.current == UiStyle.MATERIAL
 
     val selectedLensRole by viewModel.selectedLensRole.collectAsState()
     val effectiveFocalLength by viewModel.effectiveFocalLength.collectAsState()
@@ -3253,7 +2799,8 @@ fun CameraActiveScreen(
                     Icon(
                         imageVector = if (showGridLines) Icons.Rounded.GridOn else Icons.Rounded.GridOff,
                         contentDescription = stringResource(R.string.grid_label),
-                        tint = if (showGridLines) Color(0xFFFBBF24) else Color.White,
+                        tint = if (expressive) Color.Black
+                        else if (showGridLines) Color(0xFFFBBF24) else Color.White,
                         modifier = Modifier.size(22.dp).rotate(animatedControlAngle)
                     )
                 }
@@ -3274,13 +2821,13 @@ fun CameraActiveScreen(
                         Icon(
                             imageVector = Icons.Rounded.Timer,
                             contentDescription = stringResource(R.string.timer_off_label),
-                            tint = Color.White,
+                            tint = if (expressive) Color.Black else Color.White,
                             modifier = Modifier.size(22.dp).rotate(animatedControlAngle)
                         )
                     } else {
                         Text(
                             text = stringResource(R.string.self_timer_seconds, selfTimerMode),
-                            color = Color(0xFFFBBF24),
+                            color = if (expressive) Color.Black else Color(0xFFFBBF24),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -3305,7 +2852,8 @@ fun CameraActiveScreen(
                             else -> Icons.Rounded.FlashOff
                         },
                         contentDescription = stringResource(R.string.flash_label),
-                        tint = if (flashMode == 2) Color.White else Color(0xFFFBBF24),
+                        tint = if (expressive) Color.Black
+                        else if (flashMode == 2) Color.White else Color(0xFFFBBF24),
                         modifier = Modifier.size(22.dp).rotate(animatedControlAngle)
                     )
                 }
@@ -3322,7 +2870,7 @@ fun CameraActiveScreen(
                     Icon(
                         imageVector = Icons.Rounded.FlipCameraAndroid,
                         contentDescription = stringResource(R.string.flip_camera_label),
-                        tint = Color.White,
+                        tint = if (expressive) Color.Black else Color.White,
                         modifier = Modifier.size(22.dp).rotate(animatedControlAngle)
                     )
                 }

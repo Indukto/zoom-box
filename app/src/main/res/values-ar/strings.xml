@@ -40,6 +40,24 @@
     <string name="splash_open_settings">فتح الإعدادات</string>
     <string name="splash_footer">Zoom Cam · %1$s</string>
 
+    <string name="onboarding_section_permissions">الأذونات</string>
+    <string name="onboarding_section_appearance">المظهر</string>
+    <string name="onboarding_section_storage">التخزين</string>
+    <string name="onboarding_camera_title">الكاميرا</string>
+    <string name="onboarding_camera_desc">مطلوب لمعاينة الصور والتقاطها</string>
+    <string name="onboarding_storage_title">الصور والتخزين</string>
+    <string name="onboarding_storage_desc">احتفظ بجميع اللقطات واعرضها بعد إعادة التثبيت</string>
+    <string name="onboarding_status_granted">ممنوح</string>
+    <string name="onboarding_status_required">مطلوب</string>
+    <string name="onboarding_status_optional">اختياري</string>
+    <string name="onboarding_status_settings">الإعدادات</string>
+    <string name="onboarding_folder_title">مجلد التطبيق</string>
+    <string name="onboarding_folder_path">Pictures/ZoomBoxCamera</string>
+    <string name="onboarding_privacy_title">خاص ودون اتصال</string>
+    <string name="onboarding_privacy_desc">بلا إذن إنترنت، بلا إعلانات، تبقى الصور على الجهاز</string>
+    <string name="onboarding_allow_camera">تمكين الكاميرا</string>
+    <string name="onboarding_allow_storage">السماح بالتخزين</string>
+
     <string name="film_style">نمط الفيلم</string>
     <string name="film_style_count">%1$d نمطًا — انقر للتطبيق</string>
     <string name="film_style_new">مظهر جديد</string>

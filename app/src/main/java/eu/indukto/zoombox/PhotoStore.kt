@@ -1,12 +1,16 @@
 ﻿package eu.indukto.zoombox
 
+import android.Manifest
 import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
 import android.media.ExifInterface
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.Log
+import androidx.core.content.ContextCompat
 import java.io.File
 
 /**
@@ -20,6 +24,33 @@ import java.io.File
  * delegates all file/MediaStore work here.
  */
 class PhotoStore(private val context: Context) {
+
+    companion object {
+        const val APP_FOLDER_NAME = "ZoomBoxCamera"
+        const val RAW_FOLDER_NAME = "RAW"
+        const val PUBLIC_FOLDER_DISPLAY_PATH = "Pictures/ZoomBoxCamera"
+        private const val TAG = "PhotoStore"
+    }
+
+    fun hasStoragePermission(): Boolean {
+        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_IMAGES
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        return ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+    }
+
+    /** Best-effort creation for devices where direct public-folder access is permitted. */
+    fun ensureAppFolder(): File? = runCatching {
+        @Suppress("DEPRECATION")
+        val pictures = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
+        val appFolder = File(pictures, APP_FOLDER_NAME)
+        val rawFolder = File(appFolder, RAW_FOLDER_NAME)
+        if (!appFolder.exists()) appFolder.mkdirs()
+        if (!rawFolder.exists()) rawFolder.mkdirs()
+        appFolder.takeIf { it.exists() }
+    }.getOrNull()
 
     private fun privateDir(): File? =
         context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)
@@ -45,6 +76,7 @@ class PhotoStore(private val context: Context) {
         //      it with no media permission at all, so it yields exactly the rows
         //      this install created (implicit app-uid ownership). Rows written by
         //      an earlier install belong to the previous UID and stay invisible.
+        if (hasStoragePermission()) ensureAppFolder()
         val publicFiles = listPublicPhotosViaMediaStore()
         // Drop orphan app-private cache mirrors whose MediaStore row has gone
         // away (external delete via file manager, sideload via ADB, etc.).
@@ -57,7 +89,9 @@ class PhotoStore(private val context: Context) {
         // the cleanup pass must never run against it, or one transient
         // MediaProvider hiccup turns every private working copy into an
         // "orphan" and the pass mass-deletes the user's photos.
-        if (!skipOrphanCleanup && publicFiles != null) {
+        // Without read access MediaStore hides rows from prior installs and other UIDs, so its restricted
+        // view could wrongly mark private working copies as orphans.
+        if (!skipOrphanCleanup && publicFiles != null && hasStoragePermission()) {
             cleanupOrphanPrivateFiles(publicFiles.map { it.name }.toSet())
         }
         val privateFiles = privateDir()?.listFiles(::isOurPhoto)?.toList() ?: emptyList()
@@ -74,13 +108,14 @@ class PhotoStore(private val context: Context) {
 
     /** Inserts [file] into the public gallery as a JPEG under Pictures/ZoomBoxCamera. */
     fun saveJpeg(file: File) {
+        ensureAppFolder()
         var uri: Uri? = null
         try {
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, file.name)
                 put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
                 put(MediaStore.Images.Media.IS_PENDING, 1)
-                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/ZoomBoxCamera")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/$APP_FOLDER_NAME")
             }
             val resolver = context.contentResolver
             val contentUri =
@@ -104,13 +139,14 @@ class PhotoStore(private val context: Context) {
      * retro-roll filmstrip (which decodes JPEGs) isn't polluted.
      */
     fun saveDng(file: File) {
+        ensureAppFolder()
         var uri: Uri? = null
         try {
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, file.name)
                 put(MediaStore.Images.Media.MIME_TYPE, "image/x-adobe-dng")
                 put(MediaStore.Images.Media.IS_PENDING, 1)
-                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/ZoomBoxCamera/RAW")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/$APP_FOLDER_NAME/$RAW_FOLDER_NAME")
             }
             val resolver = context.contentResolver
             val contentUri =
@@ -288,15 +324,15 @@ class PhotoStore(private val context: Context) {
             append(") AND (")
             // 'Pictures/zoomboxcamera'
             append("LOWER(").append(MediaStore.Images.Media.RELATIVE_PATH).append(") = ?")
-            selectionArgs += "$folderBase/zoomboxcamera"
+            selectionArgs += "$folderBase/${APP_FOLDER_NAME.lowercase()}"
             append(" OR ")
             // 'Pictures/zoomboxcamera/'
             append("LOWER(").append(MediaStore.Images.Media.RELATIVE_PATH).append(") = ?")
-            selectionArgs += "$folderBase/zoomboxcamera/"
+            selectionArgs += "$folderBase/${APP_FOLDER_NAME.lowercase()}/"
             append(" OR ")
             // 'Pictures/zoomboxcamera/...'
             append("LOWER(").append(MediaStore.Images.Media.RELATIVE_PATH).append(") LIKE ?")
-            selectionArgs += "$folderBase/zoomboxcamera/%"
+            selectionArgs += "$folderBase/${APP_FOLDER_NAME.lowercase()}/%"
             append(")")
         }
 
@@ -404,9 +440,9 @@ class PhotoStore(private val context: Context) {
                  "OR LOWER(${MediaStore.Images.Media.RELATIVE_PATH}) LIKE ?)"
         val args = arrayOf(
             "image/jpeg", "image/x-adobe-dng",
-            "${Environment.DIRECTORY_PICTURES}/zoomboxcamera/".lowercase(),
-            "${Environment.DIRECTORY_PICTURES}/zoomboxcamera".lowercase(),
-            "${Environment.DIRECTORY_PICTURES}/zoomboxcamera/%".lowercase()
+            "${Environment.DIRECTORY_PICTURES}/$APP_FOLDER_NAME/".lowercase(),
+            "${Environment.DIRECTORY_PICTURES}/$APP_FOLDER_NAME".lowercase(),
+            "${Environment.DIRECTORY_PICTURES}/$APP_FOLDER_NAME/%".lowercase()
         )
         // DATE_ADDED DESC only PRE-orders the rows: listPhotos re-sorts the
         // merged list by File.lastModified() (which can drift from DATE_ADDED
@@ -517,25 +553,22 @@ class PhotoStore(private val context: Context) {
                         "LOWER(${MediaStore.Images.Media.RELATIVE_PATH}) LIKE ?)",
                     arrayOf(
                         file.name,
-                        "$folderBase/zoomboxcamera",
-                        "$folderBase/zoomboxcamera/",
-                        "$folderBase/zoomboxcamera/%"
+                        "$folderBase/${APP_FOLDER_NAME.lowercase()}",
+                        "$folderBase/${APP_FOLDER_NAME.lowercase()}/",
+                        "$folderBase/${APP_FOLDER_NAME.lowercase()}/%"
                     )
                 )
             }
             Log.i(TAG, "Deleted $rows MediaStore row(s) for ${file.name}")
         } catch (e: SecurityException) {
-            // Vendors have been known to throw SecurityException when revoking
-            // a delete on a row owned by a different package; log + swallow
-            // rather than failing the in-app delete.
+            // RecoverableSecurityException is a SecurityException on API 29+;
+            // prior-install rows may no longer be deletable by this app UID.
+            // Log + swallow so deleting the local copy never crashes the app.
             Log.e(TAG, "Permission error deleting MediaStore row for ${file.name}", e)
         } catch (e: Exception) {
             Log.e(TAG, "Error deleting MediaStore row for ${file.name}", e)
         }
     }
 
-    private companion object {
-        const val TAG = "PhotoStore"
-    }
 }
 

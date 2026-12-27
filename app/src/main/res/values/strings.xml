@@ -42,6 +42,25 @@
     <string name="splash_open_settings">OPEN SETTINGS</string>
     <string name="splash_footer">Zoom Cam · %1$s</string>
 
+    <!-- Onboarding permission and appearance card -->
+    <string name="onboarding_section_permissions">Permissions</string>
+    <string name="onboarding_section_appearance">Appearance</string>
+    <string name="onboarding_section_storage">Storage</string>
+    <string name="onboarding_camera_title">Camera</string>
+    <string name="onboarding_camera_desc">Required to preview and capture photos</string>
+    <string name="onboarding_storage_title">Photos &amp; Storage</string>
+    <string name="onboarding_storage_desc">Keep and view all captures across reinstalls</string>
+    <string name="onboarding_status_granted">Granted</string>
+    <string name="onboarding_status_required">Required</string>
+    <string name="onboarding_status_optional">Optional</string>
+    <string name="onboarding_status_settings">Settings</string>
+    <string name="onboarding_folder_title">App Folder</string>
+    <string name="onboarding_folder_path">Pictures/ZoomBoxCamera</string>
+    <string name="onboarding_privacy_title">Private &amp; Offline</string>
+    <string name="onboarding_privacy_desc">No internet permission, no ads, photos stay on device</string>
+    <string name="onboarding_allow_camera">ENABLE CAMERA</string>
+    <string name="onboarding_allow_storage">ALLOW STORAGE</string>
+
     <!-- Film style picker -->
     <string name="film_style">Film Style</string>
     <string name="film_style_count">%1$d styles — tap to apply</string>

@@ -40,6 +40,24 @@
     <string name="splash_open_settings">OTWÓRZ USTAWIENIA</string>
     <string name="splash_footer">Zoom Cam · %1$s</string>
 
+    <string name="onboarding_section_permissions">Uprawnienia</string>
+    <string name="onboarding_section_appearance">Wygląd</string>
+    <string name="onboarding_section_storage">Pamięć</string>
+    <string name="onboarding_camera_title">Aparat</string>
+    <string name="onboarding_camera_desc">Wymagane do podglądu i robienia zdjęć</string>
+    <string name="onboarding_storage_title">Zdjęcia i pamięć</string>
+    <string name="onboarding_storage_desc">Zachowaj i przeglądaj wszystkie zdjęcia także po ponownej instalacji</string>
+    <string name="onboarding_status_granted">Przyznano</string>
+    <string name="onboarding_status_required">Wymagane</string>
+    <string name="onboarding_status_optional">Opcjonalne</string>
+    <string name="onboarding_status_settings">Ustawienia</string>
+    <string name="onboarding_folder_title">Folder aplikacji</string>
+    <string name="onboarding_folder_path">Pictures/ZoomBoxCamera</string>
+    <string name="onboarding_privacy_title">Prywatnie i offline</string>
+    <string name="onboarding_privacy_desc">Brak uprawnienia do internetu, brak reklam, zdjęcia zostają na urządzeniu</string>
+    <string name="onboarding_allow_camera">WŁĄCZ APARAT</string>
+    <string name="onboarding_allow_storage">ZEZWÓL NA PAMIĘĆ</string>
+
     <string name="film_style">Styl filmu</string>
     <string name="film_style_count">%1$d stylów — dotknij, aby zastosować</string>
     <string name="film_style_new">Nowy styl</string>

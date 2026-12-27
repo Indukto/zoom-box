@@ -284,12 +284,21 @@ class LutPreviewRenderer(
      * (unlike the old single-slot path, which left a stale LUT bound).
      */
     fun setLutBlend(from: CubeLut?, to: CubeLut?, mix: Float) {
+        val m = mix.coerceIn(0f, 1f)
+        // Only bump the revision (and re-upload both 3D textures on the GL
+        // thread) when a slot's LUT identity actually changes. A slider tick
+        // re-sends setLut(sameLut) on every drag frame, and the crossfade
+        // re-sends the same pair with a new mix every animation frame;
+        // re-uploading the LUT each time made exposure/WB drags feel heavy.
+        val slotsChanged = from !== activeLut || to !== activeLutB
         activeLut = from
-        pendingLut = from
         activeLutB = to
-        pendingLutB = to
-        lutMix = mix.coerceIn(0f, 1f)
-        lutRevision++
+        lutMix = m
+        if (slotsChanged) {
+            pendingLut = from
+            pendingLutB = to
+            lutRevision++
+        }
         onRequestRender()
     }
 

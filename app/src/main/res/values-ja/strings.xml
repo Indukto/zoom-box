@@ -40,6 +40,24 @@
     <string name="splash_open_settings">設定を開く</string>
     <string name="splash_footer">Zoom Cam · %1$s</string>
 
+    <string name="onboarding_section_permissions">権限</string>
+    <string name="onboarding_section_appearance">外観</string>
+    <string name="onboarding_section_storage">ストレージ</string>
+    <string name="onboarding_camera_title">カメラ</string>
+    <string name="onboarding_camera_desc">写真のプレビューと撮影に必要です</string>
+    <string name="onboarding_storage_title">写真とストレージ</string>
+    <string name="onboarding_storage_desc">再インストール後もすべての撮影を保持して表示します</string>
+    <string name="onboarding_status_granted">許可済み</string>
+    <string name="onboarding_status_required">必須</string>
+    <string name="onboarding_status_optional">任意</string>
+    <string name="onboarding_status_settings">設定</string>
+    <string name="onboarding_folder_title">アプリフォルダー</string>
+    <string name="onboarding_folder_path">Pictures/ZoomBoxCamera</string>
+    <string name="onboarding_privacy_title">プライベートかつオフライン</string>
+    <string name="onboarding_privacy_desc">インターネット権限なし、広告なし、写真は端末内に保持</string>
+    <string name="onboarding_allow_camera">カメラを有効化</string>
+    <string name="onboarding_allow_storage">ストレージを許可</string>
+
     <string name="film_style">フィルムスタイル</string>
     <string name="film_style_count">%1$dスタイル — タップで適用</string>
     <string name="film_style_new">新規ルック</string>

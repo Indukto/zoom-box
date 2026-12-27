@@ -40,6 +40,24 @@
     <string name="splash_open_settings">APRI IMPOSTAZIONI</string>
     <string name="splash_footer">Zoom Cam · %1$s</string>
 
+    <string name="onboarding_section_permissions">Autorizzazioni</string>
+    <string name="onboarding_section_appearance">Aspetto</string>
+    <string name="onboarding_section_storage">Archiviazione</string>
+    <string name="onboarding_camera_title">Fotocamera</string>
+    <string name="onboarding_camera_desc">Necessaria per visualizzare in anteprima e scattare foto</string>
+    <string name="onboarding_storage_title">Foto e archiviazione</string>
+    <string name="onboarding_storage_desc">Conserva e visualizza tutti gli scatti anche dopo la reinstallazione</string>
+    <string name="onboarding_status_granted">Concessa</string>
+    <string name="onboarding_status_required">Necessaria</string>
+    <string name="onboarding_status_optional">Facoltativo</string>
+    <string name="onboarding_status_settings">Impostazioni</string>
+    <string name="onboarding_folder_title">Cartella dell\'app</string>
+    <string name="onboarding_folder_path">Pictures/ZoomBoxCamera</string>
+    <string name="onboarding_privacy_title">Privato e offline</string>
+    <string name="onboarding_privacy_desc">Nessun permesso Internet, niente pubblicità, le foto restano sul dispositivo</string>
+    <string name="onboarding_allow_camera">ATTIVA FOTOCAMERA</string>
+    <string name="onboarding_allow_storage">CONSENTI ARCHIVIAZIONE</string>
+
     <string name="film_style">Stile pellicola</string>
     <string name="film_style_count">%1$d stili — tocca per applicare</string>
     <string name="film_style_new">Nuovo look</string>

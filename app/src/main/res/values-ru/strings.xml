@@ -40,6 +40,24 @@
     <string name="splash_open_settings">ОТКРЫТЬ НАСТРОЙКИ</string>
     <string name="splash_footer">Zoom Cam · %1$s</string>
 
+    <string name="onboarding_section_permissions">Разрешения</string>
+    <string name="onboarding_section_appearance">Оформление</string>
+    <string name="onboarding_section_storage">Хранилище</string>
+    <string name="onboarding_camera_title">Камера</string>
+    <string name="onboarding_camera_desc">Нужен для предпросмотра и съёмки фото</string>
+    <string name="onboarding_storage_title">Фото и хранилище</string>
+    <string name="onboarding_storage_desc">Сохраняйте и просматривайте все снимки даже после переустановки</string>
+    <string name="onboarding_status_granted">Предоставлено</string>
+    <string name="onboarding_status_required">Обязательно</string>
+    <string name="onboarding_status_optional">Необязательно</string>
+    <string name="onboarding_status_settings">Настройки</string>
+    <string name="onboarding_folder_title">Папка приложения</string>
+    <string name="onboarding_folder_path">Pictures/ZoomBoxCamera</string>
+    <string name="onboarding_privacy_title">Приватно и офлайн</string>
+    <string name="onboarding_privacy_desc">Без разрешения на интернет, без рекламы, фото остаются на устройстве</string>
+    <string name="onboarding_allow_camera">ВКЛЮЧИТЬ КАМЕРУ</string>
+    <string name="onboarding_allow_storage">РАЗРЕШИТЬ ХРАНИЛИЩЕ</string>
+
     <string name="film_style">Стиль плёнки</string>
     <string name="film_style_count">Стилей: %1$d — нажмите, чтобы применить</string>
     <string name="film_style_new">Новый стиль</string>

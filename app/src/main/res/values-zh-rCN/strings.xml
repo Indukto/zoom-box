@@ -40,6 +40,24 @@
     <string name="splash_open_settings">打开设置</string>
     <string name="splash_footer">Zoom Cam · %1$s</string>
 
+    <string name="onboarding_section_permissions">权限</string>
+    <string name="onboarding_section_appearance">外观</string>
+    <string name="onboarding_section_storage">存储</string>
+    <string name="onboarding_camera_title">相机</string>
+    <string name="onboarding_camera_desc">预览和拍摄照片所必需</string>
+    <string name="onboarding_storage_title">照片与存储</string>
+    <string name="onboarding_storage_desc">保留并查看所有照片，重装后依然可见</string>
+    <string name="onboarding_status_granted">已授予</string>
+    <string name="onboarding_status_required">必需</string>
+    <string name="onboarding_status_optional">可选</string>
+    <string name="onboarding_status_settings">设置</string>
+    <string name="onboarding_folder_title">应用文件夹</string>
+    <string name="onboarding_folder_path">Pictures/ZoomBoxCamera</string>
+    <string name="onboarding_privacy_title">私密且离线</string>
+    <string name="onboarding_privacy_desc">无网络权限，无广告，照片仅保存在设备上</string>
+    <string name="onboarding_allow_camera">启用相机</string>
+    <string name="onboarding_allow_storage">允许存储</string>
+
     <string name="film_style">胶片风格</string>
     <string name="film_style_count">共 %1$d 种风格 — 点击应用</string>
     <string name="film_style_new">新建风格</string>

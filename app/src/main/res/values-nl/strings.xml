@@ -40,6 +40,24 @@
     <string name="splash_open_settings">INSTELLINGEN OPENEN</string>
     <string name="splash_footer">Zoom Cam · %1$s</string>
 
+    <string name="onboarding_section_permissions">Machtigingen</string>
+    <string name="onboarding_section_appearance">Weergave</string>
+    <string name="onboarding_section_storage">Opslag</string>
+    <string name="onboarding_camera_title">Camera</string>
+    <string name="onboarding_camera_desc">Vereist om foto\'s te bekijken en vast te leggen</string>
+    <string name="onboarding_storage_title">Foto\'s &amp; opslag</string>
+    <string name="onboarding_storage_desc">Bewaar en bekijk alle opnames, ook na herinstallatie</string>
+    <string name="onboarding_status_granted">Verleend</string>
+    <string name="onboarding_status_required">Vereist</string>
+    <string name="onboarding_status_optional">Optioneel</string>
+    <string name="onboarding_status_settings">Instellingen</string>
+    <string name="onboarding_folder_title">App-map</string>
+    <string name="onboarding_folder_path">Pictures/ZoomBoxCamera</string>
+    <string name="onboarding_privacy_title">Privé &amp; offline</string>
+    <string name="onboarding_privacy_desc">Geen internetmachtiging, geen advertenties, foto\'s blijven op het apparaat</string>
+    <string name="onboarding_allow_camera">CAMERA INSCHAKELEN</string>
+    <string name="onboarding_allow_storage">OPSLAG TOESTAAN</string>
+
     <string name="film_style">Filmstijl</string>
     <string name="film_style_count">%1$d stijlen — tik om toe te passen</string>
     <string name="film_style_new">Nieuwe look</string>

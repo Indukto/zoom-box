@@ -43,6 +43,24 @@
     <string name="splash_open_settings">EINSTELLUNGEN ÖFFNEN</string>
     <string name="splash_footer">Zoom Cam · %1$s</string>
 
+    <string name="onboarding_section_permissions">Berechtigungen</string>
+    <string name="onboarding_section_appearance">Darstellung</string>
+    <string name="onboarding_section_storage">Speicher</string>
+    <string name="onboarding_camera_title">Kamera</string>
+    <string name="onboarding_camera_desc">Erforderlich für Vorschau und Aufnahme von Fotos</string>
+    <string name="onboarding_storage_title">Fotos &amp; Speicher</string>
+    <string name="onboarding_storage_desc">Alle Aufnahmen behalten und auch nach Neuinstallation ansehen</string>
+    <string name="onboarding_status_granted">Erteilt</string>
+    <string name="onboarding_status_required">Erforderlich</string>
+    <string name="onboarding_status_optional">Optional</string>
+    <string name="onboarding_status_settings">Einstellungen</string>
+    <string name="onboarding_folder_title">App-Ordner</string>
+    <string name="onboarding_folder_path">Pictures/ZoomBoxCamera</string>
+    <string name="onboarding_privacy_title">Privat &amp; offline</string>
+    <string name="onboarding_privacy_desc">Keine Internetberechtigung, keine Werbung, Fotos bleiben auf dem Gerät</string>
+    <string name="onboarding_allow_camera">KAMERA AKTIVIEREN</string>
+    <string name="onboarding_allow_storage">SPEICHER ERLAUBEN</string>
+
     <!-- Filmstil-Auswahl -->
     <string name="film_style">Filmstil</string>
     <string name="film_style_count">%1$d Stile – zum Anwenden tippen</string>
