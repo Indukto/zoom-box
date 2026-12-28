@@ -125,6 +125,9 @@
     <string name="viewfinder_section">HLEDÁČEK</string>
     <string name="grid_lines_label">Čáry mřížky</string>
     <string name="grid_lines_subtitle">Mřížka třetin při kompozici</string>
+    <string name="grid_mode_thirds">3×3</string>
+    <string name="grid_mode_four_by_four">4×4</string>
+    <string name="grid_mode_golden_ratio">Zlatý řez</string>
     <string name="shutter_sound_label">Zvuk závěrky</string>
     <string name="shutter_sound_subtitle">Kliknutí při pořízení fotografie</string>
     <string name="backdrop_blur_label">Rozostření pozadí</string>

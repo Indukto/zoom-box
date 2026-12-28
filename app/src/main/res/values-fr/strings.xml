@@ -132,6 +132,9 @@
     <string name="viewfinder_section">VISEUR</string>
     <string name="grid_lines_label">Lignes de grille</string>
     <string name="grid_lines_subtitle">Grille des tiers pendant le cadrage</string>
+    <string name="grid_mode_thirds">3×3</string>
+    <string name="grid_mode_four_by_four">4×4</string>
+    <string name="grid_mode_golden_ratio">Nombre d\'or</string>
     <string name="shutter_sound_label">Son de l\'obturateur</string>
     <string name="shutter_sound_subtitle">Clic lors de la prise de vue</string>
     <string name="backdrop_blur_label">Flou d’arrière-plan</string>

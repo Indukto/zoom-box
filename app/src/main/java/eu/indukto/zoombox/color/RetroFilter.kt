@@ -22,12 +22,14 @@ import kotlinx.coroutines.coroutineScope
  * every capture.
  */
 
-// Avoid retaining unusually large buffers forever on a pooled dispatcher
-// thread. This is large enough for typical full-resolution phone captures
-// while bounding memory after an outlier image.
-private const val MAX_RETAINED_FILTER_PIXELS = 16_000_000
+// Retained pixel buffers stay deliberately small: 4 MP covers the default
+// 3 MP capture while a full-resolution pass drops its arrays when it ends.
+// A single FULL-resolution pass used to pin ~48 MB per array (pixels plus the
+// soft-focus snapshot) on a pooled thread, so the next capture had less heap
+// to allocate against and died with OutOfMemoryError.
+private const val MAX_RETAINED_FILTER_PIXELS = 4_000_000
 
-/** Reusable ARGB pixel buffers for one worker thread. */
+/** Reusable ARGB pixel buffers for one grading pass. */
 private class FilterBuffers {
     var pixels = IntArray(0)
     var rowDistanceSquared = FloatArray(0)
@@ -42,10 +44,39 @@ private class FilterBuffers {
      * blur read short-circuits.
      */
     var softFocusSnapshot: IntArray? = null
-    var inUse = false
 }
 
-private val filterBuffers = ThreadLocal<FilterBuffers>()
+// One shared cache slot instead of a ThreadLocal: Dispatchers.IO can run each
+// capture on a different thread, and a per-thread cache spread retained
+// multi-megabyte arrays across every thread that happened to grade a shot.
+// Only one pass owns the buffers at a time; overlapping passes allocate
+// private arrays and drop them when they finish.
+private val filterBuffersLock = Any()
+private var cachedFilterBuffers: FilterBuffers? = null
+
+private fun acquireFilterBuffers(): FilterBuffers = synchronized(filterBuffersLock) {
+    val cached = cachedFilterBuffers
+    cachedFilterBuffers = null
+    cached ?: FilterBuffers()
+}
+
+private fun releaseFilterBuffers(buffers: FilterBuffers, completed: Boolean) {
+    if (!completed || buffers.pixels.size > MAX_RETAINED_FILTER_PIXELS) {
+        // A failed pass (OOM) or an outlier resolution must not keep its
+        // large arrays alive for the next capture to allocate against.
+        buffers.pixels = IntArray(0)
+        buffers.rowDistanceSquared = FloatArray(0)
+        buffers.softFocusSnapshot = null
+    } else {
+        val snapshot = buffers.softFocusSnapshot
+        if (snapshot != null && snapshot.size > MAX_RETAINED_FILTER_PIXELS) {
+            buffers.softFocusSnapshot = null
+        }
+    }
+    synchronized(filterBuffersLock) {
+        if (cachedFilterBuffers == null) cachedFilterBuffers = buffers
+    }
+}
 
 /**
  * Applies the shared retro render chain (WB, exposure, fringing, film curve,
@@ -149,12 +180,8 @@ suspend fun Bitmap.applyRetroFilter(
     val cornerRgb = 8f
     val innerRadiusSq = (vigInner * maxRadius) * (vigInner * maxRadius)
 
-    val cachedBuffers = filterBuffers.get() ?: FilterBuffers().also { filterBuffers.set(it) }
-    // A coroutine can suspend while its child chunks run. If another
-    // capture resumes on this same dispatcher thread in the meantime,
-    // give it private arrays rather than corrupting the first result.
-    val buffers = if (cachedBuffers.inUse) FilterBuffers() else cachedBuffers
-    buffers.inUse = true
+    val buffers = acquireFilterBuffers()
+    var completed = false
 
     try {
         val rowDy2 = buffers.rowDistanceSquared.let { buffer ->
@@ -888,21 +915,10 @@ suspend fun Bitmap.applyRetroFilter(
 
         // The LUT trilinear blend is now folded into the parallel chunks
         // above; no separate second pixel pass is needed.
+        completed = true
         return target
     } finally {
-        buffers.inUse = false
-        if (buffers.pixels.size > MAX_RETAINED_FILTER_PIXELS) {
-            buffers.pixels = IntArray(0)
-            buffers.rowDistanceSquared = FloatArray(0)
-        }
-        // The blur snapshot is the same order of magnitude as `pixels`
-        // (one Int per pixel), so it gets the same cap. Without this a
-        // single FULL-resolution soft-focus capture pins ~48 MB per
-        // dispatcher thread forever.
-        val snapshot = buffers.softFocusSnapshot
-        if (snapshot != null && snapshot.size > MAX_RETAINED_FILTER_PIXELS) {
-            buffers.softFocusSnapshot = null
-        }
+        releaseFilterBuffers(buffers, completed)
     }
 }
 

@@ -125,6 +125,9 @@
     <string name="viewfinder_section">ファインダー</string>
     <string name="grid_lines_label">グリッド線</string>
     <string name="grid_lines_subtitle">構図時の三分割オーバーレイ</string>
+    <string name="grid_mode_thirds">3×3</string>
+    <string name="grid_mode_four_by_four">4×4</string>
+    <string name="grid_mode_golden_ratio">黄金比</string>
     <string name="shutter_sound_label">シャッター音</string>
     <string name="shutter_sound_subtitle">撮影時にクリック音を鳴らす</string>
     <string name="backdrop_blur_label">背景ぼかし</string>

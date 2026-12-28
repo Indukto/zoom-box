@@ -125,6 +125,9 @@
     <string name="viewfinder_section">WIZJER</string>
     <string name="grid_lines_label">Linie siatki</string>
     <string name="grid_lines_subtitle">Siatka trójpodziału podczas kadrowania</string>
+    <string name="grid_mode_thirds">3×3</string>
+    <string name="grid_mode_four_by_four">4×4</string>
+    <string name="grid_mode_golden_ratio">Złoty podział</string>
     <string name="shutter_sound_label">Dźwięk migawki</string>
     <string name="shutter_sound_subtitle">Kliknięcie przy robieniu zdjęcia</string>
     <string name="backdrop_blur_label">Rozmycie tła</string>

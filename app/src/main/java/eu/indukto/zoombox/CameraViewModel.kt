@@ -131,17 +131,37 @@ class CameraViewModel @JvmOverloads constructor(
 
         /** Parsed-LUT cache bound: 12 bundled LUTs fit, older user imports age out. */
         const val MAX_CACHED_LUTS = 12
+
+        /**
+         * Heap budget divisor for the decoded capture frame: at peak the CPU
+         * filter holds two full-frame IntArrays (`pixels` plus the
+         * soft-focus/fringing snapshot = 8 bytes per decoded pixel), and the
+         * decoded/rotated/cropped Bitmaps sit alongside them. Capping the
+         * decoded frame at maxMemory / 32 pixels keeps the arrays near a
+         * quarter of the Java heap and leaves headroom for Bitmaps, Compose
+         * and other allocations.
+         */
+        const val DECODE_HEAP_DIVISOR = 32L
+
+        /** Floor for the memory-driven decode cap so tiny heaps still save a photo. */
+        const val MIN_DECODE_PIXELS = 1_000_000L
+
+        /** Downscaled retries after an OutOfMemoryError while grading. */
+        const val MAX_GRADE_OOM_RETRIES = 2
+
+        /** Stop halving the working frame once its short edge is this small. */
+        const val MIN_GRADE_RETRY_EDGE_PX = 480
     }
 
     private val _selectedLensRole = MutableStateFlow(LensRole.PRIMARY)
     val selectedLensRole: StateFlow<LensRole> = _selectedLensRole.asStateFlow()
 
     // User-facing JPEG resolution preference (0.8 MP digicam / 3 MP / full).
-    // Both branches inside processAndSavePhoto read
-    // `_outputResolution.value.inSampleSize` and pass it through to the
-    // decoder — the full-decode BitmapFactory branch via Options.inSampleSize,
-    // and the crop-region BitmapRegionDecoder branch via the Options object
-    // given to decodeRegion.
+    // gradeAndSavePhoto starts from `_outputResolution.value.inSampleSize`
+    // and passes it to the decoder — the full-decode BitmapFactory branch via
+    // Options.inSampleSize, and the crop-region BitmapRegionDecoder branch via
+    // the Options object given to decodeRegion. It raises the sample size
+    // further when the decoded frame would not fit the available heap.
     private val _outputResolution = MutableStateFlow(OutputResolution.THREE_MEGAPIXEL)
     val outputResolution: StateFlow<OutputResolution> = _outputResolution.asStateFlow()
 
@@ -371,8 +391,11 @@ class CameraViewModel @JvmOverloads constructor(
 
     private val _lensSwitchTrigger = MutableStateFlow(0)
 
-    private val _showGridLines = MutableStateFlow(false)
-    val showGridLines: StateFlow<Boolean> = _showGridLines.asStateFlow()
+    private val _gridMode = MutableStateFlow(GridMode.THIRDS)
+    val gridMode: StateFlow<GridMode> = _gridMode.asStateFlow()
+
+    private val _gridLinesVisible = MutableStateFlow(true)
+    val gridLinesVisible: StateFlow<Boolean> = _gridLinesVisible.asStateFlow()
 
     // Whether the shutter plays the system camera click. Defaults on so the
     // camera feels like the hardware shutter out of the box; the Settings page
@@ -411,6 +434,12 @@ class CameraViewModel @JvmOverloads constructor(
 
     private val _doubleExposureHasGhost = MutableStateFlow(false)
     val doubleExposureHasGhost: StateFlow<Boolean> = _doubleExposureHasGhost.asStateFlow()
+
+    // UI-facing preview copy of the ghost, shown over the live viewfinder at
+    // 50% before the second shot. A separate copy keeps Compose from drawing
+    // a bitmap that capture later recycles; old copies are left to the GC.
+    private val _doubleExposurePreview = MutableStateFlow<Bitmap?>(null)
+    val doubleExposurePreview: StateFlow<Bitmap?> = _doubleExposurePreview.asStateFlow()
 
     // ── RAW capture mode ──────────────────────────────────────────────────
     // When true, the shutter routes through RawCapture.captureDng() instead of
@@ -460,7 +489,8 @@ class CameraViewModel @JvmOverloads constructor(
                     _aspectRatio.value = saved.aspectRatio
                     _activeLookId.value = saved.activeLookId
                     _flashMode.value = saved.flashMode
-                    _showGridLines.value = saved.showGridLines
+                    _gridMode.value = saved.gridMode
+                    _gridLinesVisible.value = saved.gridLinesVisible
                     _shutterSoundEnabled.value = saved.shutterSoundEnabled
                     _showGalleryFrame.value = saved.showGalleryFrame
                     _uiStyle.value = saved.uiStyle
@@ -1194,9 +1224,23 @@ class CameraViewModel @JvmOverloads constructor(
         // reset values above stick), recomputes on rear transition.
         recalculateState()
     }
+    fun setGridMode(mode: GridMode) {
+        // Picking a style in Settings always shows the grid again.
+        val modeChanged = _gridMode.value != mode
+        val becameVisible = !_gridLinesVisible.value
+        if (modeChanged) _gridMode.value = mode
+        if (becameVisible) _gridLinesVisible.value = true
+        if (!modeChanged && !becameVisible) return
+        viewModelScope.launch {
+            if (modeChanged) prefsRepo.saveGridMode(mode)
+            if (becameVisible) prefsRepo.saveGridLinesVisible(true)
+        }
+    }
+
+    /** Viewfinder quick-button toggle: grid on/off with the chosen style. */
     fun toggleGridLines() {
-        _showGridLines.value = !_showGridLines.value
-        viewModelScope.launch { prefsRepo.saveShowGridLines(_showGridLines.value) }
+        _gridLinesVisible.value = !_gridLinesVisible.value
+        viewModelScope.launch { prefsRepo.saveGridLinesVisible(_gridLinesVisible.value) }
     }
     fun setShutterSoundEnabled(enabled: Boolean) {
         if (_shutterSoundEnabled.value == enabled) return
@@ -1243,6 +1287,7 @@ class CameraViewModel @JvmOverloads constructor(
 
     /** Drops the retained ghost frame, if any. Safe to call at any time. */
     fun clearDoubleExposureGhost() {
+        _doubleExposurePreview.value = null
         val ghost = doubleExposureGhost ?: return
         doubleExposureGhost = null
         _doubleExposureHasGhost.value = false
@@ -1279,11 +1324,10 @@ class CameraViewModel @JvmOverloads constructor(
             Log.e("CameraViewModel", "Double exposure blend failed", e)
             null
         }
-        // Snapshot before returning: the caller recycles `this` as soon as a
-        // distinct merged bitmap exists, so the next ghost has to be copied
-        // while these pixels are still alive. This also frees the ghost the
-        // blend just consumed.
-        rememberAsDoubleExposureGhost()
+        // Pair complete: drop the ghost (and its 50% viewfinder preview) so
+        // the overlay disappears after the second shot. The next shot starts a
+        // fresh double-exposure pair.
+        clearDoubleExposureGhost()
         return merged ?: this
     }
 
@@ -1298,6 +1342,14 @@ class CameraViewModel @JvmOverloads constructor(
         val previous = doubleExposureGhost
         doubleExposureGhost = next
         _doubleExposureHasGhost.value = next != null
+        _doubleExposurePreview.value = next?.let {
+            try {
+                it.copy(Bitmap.Config.ARGB_8888, false)
+            } catch (e: Exception) {
+                Log.e("CameraViewModel", "Double exposure preview copy failed", e)
+                null
+            }
+        }
         if (previous != null && previous !== next && !previous.isRecycled) {
             try { previous.recycle() } catch (_: Exception) {}
         }
@@ -1333,7 +1385,8 @@ class CameraViewModel @JvmOverloads constructor(
         _rawModeEnabled.value = false
         _aspectRatio.value = AspectRatio.DEFAULT
         _outputResolution.value = OutputResolution.THREE_MEGAPIXEL
-        _showGridLines.value = false
+        _gridMode.value = GridMode.THIRDS
+        _gridLinesVisible.value = true
         _shutterSoundEnabled.value = true
         _selfTimerMode.value = 0
         _flashMode.value = 0
@@ -1345,7 +1398,8 @@ class CameraViewModel @JvmOverloads constructor(
             prefsRepo.saveRawMode(false)
             prefsRepo.saveAspectRatio(AspectRatio.DEFAULT)
             prefsRepo.saveOutputResolution(OutputResolution.THREE_MEGAPIXEL)
-            prefsRepo.saveShowGridLines(false)
+            prefsRepo.saveGridMode(GridMode.THIRDS)
+            prefsRepo.saveGridLinesVisible(true)
             prefsRepo.saveShutterSound(true)
             prefsRepo.saveSelfTimerMode(0)
             prefsRepo.saveFlashMode(0)
@@ -1752,6 +1806,10 @@ class CameraViewModel @JvmOverloads constructor(
                 }
             } catch (e: Exception) {
                 Log.e("CameraViewModel", "Error processing photo", e)
+            } catch (e: OutOfMemoryError) {
+                // Last line of defence: an unrecoverable allocation failure
+                // must drop this capture, not kill the app process.
+                Log.e("CameraViewModel", "Out of memory processing photo; capture dropped", e)
             } finally {
                 endPostProcessing()
                 Log.i("CaptureTime", "processAndSavePhoto total=${System.currentTimeMillis() - tStart} ms")
@@ -1847,6 +1905,25 @@ class CameraViewModel @JvmOverloads constructor(
         val cropArea = curW.toLong() * curH.toLong()
         val fullArea = rotW.toLong() * rotH.toLong()
 
+        // Pick a decode sample size that fits the heap, starting from the
+        // user's output-resolution preference. A 50 MP sensor with
+        // inSampleSize = 2 still decodes 12.5 MP: 50 MB of Bitmap pixels plus
+        // two 50 MB arrays inside applyRetroFilter, which exhausted a low-RAM
+        // phone's heap mid-capture (OutOfMemoryError allocating the
+        // soft-focus snapshot). Each raise of the sample size quarters the
+        // decoded pixel count, so raise it until the frame fits the budget.
+        val decodedBasePixels = if (cropArea < fullArea * 9 / 10) {
+            curW.toLong() * curH.toLong()
+        } else {
+            fullArea
+        }
+        val maxDecodePixels = (Runtime.getRuntime().maxMemory() / DECODE_HEAP_DIVISOR)
+            .coerceAtLeast(MIN_DECODE_PIXELS)
+        var sampleSize = _outputResolution.value.inSampleSize
+        while (decodedBasePixels / (sampleSize.toLong() * sampleSize) > maxDecodePixels) {
+            sampleSize *= 2
+        }
+
         var finalBitmap: Bitmap
         if (cropArea < fullArea * 9 / 10) {
             // Display-space crop → source-space region: the decoder wants the
@@ -1871,18 +1948,18 @@ class CameraViewModel @JvmOverloads constructor(
             // byte-for-byte equivalent (it internally calls this same path).
             @Suppress("DEPRECATION")
             val decoder = BitmapRegionDecoder.newInstance(rawFile.absolutePath, false)
-            // Pass the user's output-resolution preference into the
-            // region decoder so this crop-region branch honours the
-            // 0.8 MP / 3 MP / full choice just like the
-            // BitmapFactory path below does. The decoder scales the
-            // cropped rect on decode (no need to allocate and then
-            // downscale a full sensor resolution bitmap) so the saved
-            // JPEG matches the requested size. Per
+            // Pass the effective sample size (the user's output-resolution
+            // preference, raised by the heap cap above) into the region
+            // decoder so this crop-region branch honours the 0.8 MP / 3 MP /
+            // full choice just like the BitmapFactory path below does. The
+            // decoder scales the cropped rect on decode (no need to allocate
+            // and then downscale a full sensor resolution bitmap) so the
+            // saved JPEG matches the requested size. Per
             // BitmapRegionDecoder's contract, `Rect` stays in original
             // unscaled coordinates, which matches the `origW`/`origH`
             // math above.
             val regionOpts = BitmapFactory.Options().apply {
-                inSampleSize = _outputResolution.value.inSampleSize
+                inSampleSize = sampleSize
             }
             val regionBitmap = decoder.decodeRegion(Rect(srcL, srcT, srcR, srcB), regionOpts)
             decoder.recycle()
@@ -1897,9 +1974,9 @@ class CameraViewModel @JvmOverloads constructor(
                 rotated
             }
         } else {
-            // Honour the user's output resolution preference so this
-            // no-crop branch decodes at full sensor resolution
-            // (inSampleSize = 1), half resolution on each axis
+            // Honour the user's output resolution preference (raised by the
+            // heap cap above) so this no-crop branch decodes at full sensor
+            // resolution (inSampleSize = 1), half resolution on each axis
             // (inSampleSize = 2 → ~3 MP), or quarter resolution
             // (inSampleSize = 4 → ~0.8 MP, soft digicam). The retro
             // film-style output forgives the small loss of fine
@@ -1913,7 +1990,7 @@ class CameraViewModel @JvmOverloads constructor(
             val originalBitmap = BitmapFactory.decodeFile(rawFile.absolutePath,
                 BitmapFactory.Options().apply {
                     inMutable = true
-                    inSampleSize = _outputResolution.value.inSampleSize
+                    inSampleSize = sampleSize
                 }) ?: return
 
             val matrix = orientationMatrix(exifOrientation)
@@ -1977,37 +2054,76 @@ class CameraViewModel @JvmOverloads constructor(
             // larger values would tile into visible blocks. The live
             // preview stays on seed 0 for a stable viewfinder.
             val grainSeed = kotlin.random.Random.nextInt(0, eu.indukto.zoombox.color.MAX_GRAIN_SEED)
-            val filtered = if (USE_GPU_CAPTURE) {
-                // GPU still capture with a CPU fallback.
-                // GpuCaptureProcessor returns null on any EGL/shader
-                // failure, in which case the well-tested CPU pipeline
-                // below still produces the saved JPEG.
-                val gpu = try {
-                    gpuCaptureProcessor.process(
-                        finalBitmap,
+            // A memory failure while grading is recoverable: applyRetroFilter
+            // writes pixels back only after every pass succeeds, so the frame
+            // is still intact. Halve the working bitmap and try again instead
+            // of letting an OutOfMemoryError kill the capture. The GPU path's
+            // "null on failure" contract stays intact; any OOM it throws lands
+            // in the same retry below.
+            var graded: Bitmap? = null
+            var retries = 0
+            while (graded == null) {
+                try {
+                    // The decode/orient/crop steps hand back immutable
+                    // bitmaps. applyRetroFilter needs a mutable receiver and
+                    // would otherwise allocate a second full-frame copy that
+                    // stays alive beside the source for the whole pass —
+                    // adding 4 bytes per pixel at the exact moment the two
+                    // IntArrays are allocated. Convert once up front and
+                    // recycle the immutable frame first so grading runs in
+                    // place with one bitmap.
+                    if (!finalBitmap.isMutable) {
+                        val mutable = finalBitmap.copy(
+                            finalBitmap.config ?: Bitmap.Config.ARGB_8888,
+                            true
+                        )
+                        finalBitmap.recycle()
+                        finalBitmap = mutable
+                    }
+                    val gpu = if (USE_GPU_CAPTURE) {
+                        // GPU still capture with a CPU fallback.
+                        // GpuCaptureProcessor returns null on any EGL/shader
+                        // failure, in which case the well-tested CPU pipeline
+                        // below still produces the saved JPEG.
+                        try {
+                            gpuCaptureProcessor.process(
+                                finalBitmap,
+                                renderParams,
+                                lut = currentLut,
+                                grainSeed = grainSeed
+                            )
+                        } catch (e: Exception) {
+                            Log.e("CameraViewModel", "GPU capture threw; using CPU filter", e)
+                            null
+                        }
+                    } else {
+                        null
+                    }
+                    graded = gpu ?: finalBitmap.applyRetroFilter(
                         renderParams,
                         lut = currentLut,
                         grainSeed = grainSeed
                     )
-                } catch (e: Exception) {
-                    Log.e("CameraViewModel", "GPU capture threw; using CPU filter", e)
-                    null
+                } catch (oom: OutOfMemoryError) {
+                    val w = finalBitmap.width
+                    val h = finalBitmap.height
+                    Log.e("CameraViewModel", "Grading ran out of memory at ${w}x$h", oom)
+                    if (retries >= MAX_GRADE_OOM_RETRIES || minOf(w, h) <= MIN_GRADE_RETRY_EDGE_PX) {
+                        throw oom
+                    }
+                    retries++
+                    val downW = (w / 2).coerceAtLeast(1)
+                    val downH = (h / 2).coerceAtLeast(1)
+                    val downscaled = Bitmap.createScaledBitmap(finalBitmap, downW, downH, true)
+                    if (downscaled !== finalBitmap) {
+                        finalBitmap.recycle()
+                        finalBitmap = downscaled
+                    }
                 }
-                gpu ?: finalBitmap.applyRetroFilter(
-                    renderParams,
-                    lut = currentLut,
-                    grainSeed = grainSeed
-                )
-            } else {
-                finalBitmap.applyRetroFilter(
-                    renderParams,
-                    lut = currentLut,
-                    grainSeed = grainSeed
-                )
             }
-            if (filtered !== finalBitmap) {
+            if (graded !== finalBitmap) {
                 finalBitmap.recycle()
-                finalBitmap = filtered
+                finalBitmap = graded
             }
         }
 
@@ -2132,6 +2248,7 @@ class CameraViewModel @JvmOverloads constructor(
         // owns outright; nothing else can reach it once the VM is gone.
         try { doubleExposureGhost?.takeIf { !it.isRecycled }?.recycle() } catch (_: Exception) {}
         doubleExposureGhost = null
+        _doubleExposurePreview.value = null
         try { orientationListener?.disable() } catch (_: Exception) {}
         try { shutterSound?.release() } catch (_: Exception) {}
         // Unregister the MediaStore observer we set up in init. Without this

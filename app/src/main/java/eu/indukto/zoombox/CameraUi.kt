@@ -170,6 +170,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
@@ -390,25 +391,27 @@ private object ZoomBoxSpec {
 }
 
 /**
- * Draws a rule-of-thirds grid (4 lines at width/height thirds) inside [rect].
- * Shared between the inner zoom-box grid and the full-viewfinder grid so
- * their styling stays in lock-step.
+ * Draws the framing grid for [mode] inside [rect]. Shared between the inner
+ * zoom-box grid and the full-viewfinder grid so their styling stays in
+ * lock-step.
  */
-private fun DrawScope.drawThirdsGrid(
+private fun DrawScope.drawGrid(
     rect: Rect,
     color: Color,
-    strokeWidth: Float
+    strokeWidth: Float,
+    mode: GridMode
 ) {
-    val w = rect.width
-    val h = rect.height
-    val thirdW1 = rect.left + w / 3f
-    val thirdW2 = rect.left + 2f * w / 3f
-    val thirdH1 = rect.top + h / 3f
-    val thirdH2 = rect.top + 2f * h / 3f
-    drawLine(color = color, start = Offset(thirdW1, rect.top), end = Offset(thirdW1, rect.bottom), strokeWidth = strokeWidth)
-    drawLine(color = color, start = Offset(thirdW2, rect.top), end = Offset(thirdW2, rect.bottom), strokeWidth = strokeWidth)
-    drawLine(color = color, start = Offset(rect.left, thirdH1), end = Offset(rect.right, thirdH1), strokeWidth = strokeWidth)
-    drawLine(color = color, start = Offset(rect.left, thirdH2), end = Offset(rect.right, thirdH2), strokeWidth = strokeWidth)
+    val fractions = when (mode) {
+        GridMode.THIRDS -> floatArrayOf(1f / 3f, 2f / 3f)
+        GridMode.FOUR_BY_FOUR -> floatArrayOf(0.25f, 0.5f, 0.75f)
+        GridMode.GOLDEN_RATIO -> floatArrayOf(0.382f, 0.618f)
+    }
+    for (f in fractions) {
+        val x = rect.left + rect.width * f
+        val y = rect.top + rect.height * f
+        drawLine(color = color, start = Offset(x, rect.top), end = Offset(x, rect.bottom), strokeWidth = strokeWidth)
+        drawLine(color = color, start = Offset(rect.left, y), end = Offset(rect.right, y), strokeWidth = strokeWidth)
+    }
 }
 
 /**
@@ -450,6 +453,7 @@ private fun BoxScope.ZoomBoxOverlay(
     vfWidth: Dp,
     vfHeight: Dp,
     aspectRatio: AspectRatio,
+    gridMode: GridMode,
     gridAlpha: Float,
     parentWidth: Dp,
     parentHeight: Dp,
@@ -502,14 +506,15 @@ private fun BoxScope.ZoomBoxOverlay(
     val vfWPx = remember(vfWidth, density) { with(density) { vfWidth.toPx() } }
     val vfHPx = remember(vfHeight, density) { with(density) { vfHeight.toPx() } }
 
-    // Coarse 3x3 grid over the full viewfinder when no zoom box is active
+    // Framing grid over the full viewfinder when no zoom box is active
     // (e.g. ultra-wide / tele lens).
     if (gridAlpha > 0f && !showZoomBox) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            drawThirdsGrid(
+            drawGrid(
                 rect = Rect(vfLeftPx, vfTopPx, vfLeftPx + vfWPx, vfTopPx + vfHPx),
                 color = fullGridColor,
-                strokeWidth = thinStrokePx
+                strokeWidth = thinStrokePx,
+                mode = gridMode
             )
         }
     }
@@ -549,12 +554,13 @@ private fun BoxScope.ZoomBoxOverlay(
             }
 
             if (gridAlpha > 0f) {
-                // Rule-of-thirds grid lines, clipped to the zoom box rounded rect
+                // Framing grid lines, clipped to the zoom box rounded rect
                 clipPath(path = path, clipOp = ClipOp.Intersect) {
-                    drawThirdsGrid(
+                    drawGrid(
                         rect = rect,
                         color = boxGridColor,
-                        strokeWidth = thinStrokePx
+                        strokeWidth = thinStrokePx,
+                        mode = gridMode
                     )
                 }
             }
@@ -2026,12 +2032,13 @@ fun CameraActiveScreen(
     )
     val capturedPhotos by viewModel.capturedPhotos.collectAsState()
     val selectedPhoto by viewModel.selectedPhoto.collectAsState()
-    val showGridLines by viewModel.showGridLines.collectAsState()
+    val gridMode by viewModel.gridMode.collectAsState()
+    val gridLinesVisible by viewModel.gridLinesVisible.collectAsState()
     val aspectRatio by viewModel.aspectRatio.collectAsState()
 
     // Cross-fade the grid in/out so flipping the aux toggle never reads as a hard snap.
     val gridAlpha by animateFloatAsState(
-        targetValue = if (showGridLines) 1f else 0f,
+        targetValue = if (gridLinesVisible) 1f else 0f,
         animationSpec = tween(durationMillis = 220),
         label = "grid_alpha"
     )
@@ -2285,6 +2292,20 @@ fun CameraActiveScreen(
             onZoomOvershoot = { zoomOvershoot.value = it }
         )
 
+        // Double-exposure preview: ghost frame (the previous shot) at 50%
+        // opacity over the live viewfinder so the second shot can be composed
+        // against it.
+        val doubleExposurePreview by viewModel.doubleExposurePreview.collectAsState()
+        doubleExposurePreview?.takeIf { !it.isRecycled }?.let { ghost ->
+            Image(
+                bitmap = ghost.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alpha = 0.5f,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
         // Countdown timer overlay
         if (timerCountdown > 0) {
             Box(
@@ -2338,6 +2359,7 @@ fun CameraActiveScreen(
             vfWidth = vfWidth,
             vfHeight = vfHeight,
             aspectRatio = aspectRatio,
+            gridMode = gridMode,
             gridAlpha = gridAlpha,
             parentWidth = totalWidth,
             parentHeight = totalHeight,
@@ -2803,7 +2825,7 @@ fun CameraActiveScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Grid overlay toggle (liquid glass; amber glass when active)
+                // Grid overlay on/off toggle (style comes from Settings)
                 IconButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -2812,13 +2834,13 @@ fun CameraActiveScreen(
                     colors = IconButtonDefaults.iconButtonColors(
                         containerColor = Color.Transparent
                     ),
-                    modifier = Modifier.size(56.dp).auxGlass(active = showGridLines).testTag("grid_overlay_button")
+                    modifier = Modifier.size(56.dp).auxGlass(active = gridLinesVisible).testTag("grid_overlay_button")
                 ) {
                     Icon(
-                        imageVector = if (showGridLines) Icons.Rounded.GridOn else Icons.Rounded.GridOff,
+                        imageVector = if (gridLinesVisible) Icons.Rounded.GridOn else Icons.Rounded.GridOff,
                         contentDescription = stringResource(R.string.grid_label),
                         tint = if (expressive) Color.Black
-                        else if (showGridLines) Color(0xFFFBBF24) else Color.White,
+                        else if (gridLinesVisible) Color(0xFFFBBF24) else Color.White,
                         modifier = Modifier.size(22.dp).rotate(animatedControlAngle)
                     )
                 }

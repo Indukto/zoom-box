@@ -125,6 +125,9 @@
     <string name="viewfinder_section">VISOR</string>
     <string name="grid_lines_label">Líneas de cuadrícula</string>
     <string name="grid_lines_subtitle">Cuadrícula de tercios al encuadrar</string>
+    <string name="grid_mode_thirds">3×3</string>
+    <string name="grid_mode_four_by_four">4×4</string>
+    <string name="grid_mode_golden_ratio">Proporción áurea</string>
     <string name="shutter_sound_label">Sonido del obturador</string>
     <string name="shutter_sound_subtitle">Clic al hacer una foto</string>
     <string name="backdrop_blur_label">Desenfoque de fondo</string>

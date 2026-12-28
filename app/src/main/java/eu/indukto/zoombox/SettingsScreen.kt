@@ -191,7 +191,7 @@ private fun SettingsContent(
     val outputResolution by viewModel.outputResolution.collectAsState()
     val aspectRatio by viewModel.aspectRatio.collectAsState()
     val showGalleryFrame by viewModel.showGalleryFrame.collectAsState()
-    val showGridLines by viewModel.showGridLines.collectAsState()
+    val gridMode by viewModel.gridMode.collectAsState()
     val shutterSoundEnabled by viewModel.shutterSoundEnabled.collectAsState()
     val uiStyle by viewModel.uiStyle.collectAsState()
     val doubleExposureActive by viewModel.doubleExposureActive.collectAsState()
@@ -405,16 +405,11 @@ private fun SettingsContent(
                     item {
                         SectionHeader(text = stringResource(R.string.viewfinder_section))
                         SettingsCard {
-                            SettingsSwitchRow(
-                                icon = Icons.Rounded.GridOn,
-                                label = stringResource(R.string.grid_lines_label),
-                                subtitle = stringResource(R.string.grid_lines_subtitle),
-                                checked = showGridLines,
-                                enabled = true,
-                                testTag = "grid_lines_switch",
-                                onCheckedChange = {
+                            GridModeBlock(
+                                selected = gridMode,
+                                onSelect = { mode ->
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    viewModel.toggleGridLines()
+                                    viewModel.setGridMode(mode)
                                 }
                             )
                             SettingsSwitchRow(
@@ -1153,6 +1148,41 @@ private fun InterfaceStyleBlock(
                 fontWeight = FontWeight.SemiBold,
                 color = if (isSelected) SettingsTextPrimary else SettingsTextSecondary,
                 maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun GridModeBlock(
+    selected: GridMode,
+    onSelect: (GridMode) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SegmentedBlockHeader(
+            icon = Icons.Rounded.GridOn,
+            label = stringResource(R.string.grid_lines_label)
+        )
+        SettingsSegmentedPill(
+            options = GridMode.entries,
+            selected = selected,
+            onSelect = onSelect,
+            itemTag = { mode -> "grid_mode_chip_${mode.name}" },
+            compact = true
+        ) { mode, isSelected ->
+            Text(
+                text = when (mode) {
+                    GridMode.THIRDS -> stringResource(R.string.grid_mode_thirds)
+                    GridMode.FOUR_BY_FOUR -> stringResource(R.string.grid_mode_four_by_four)
+                    GridMode.GOLDEN_RATIO -> stringResource(R.string.grid_mode_golden_ratio)
+                },
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (isSelected) SettingsTextPrimary else SettingsTextSecondary,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

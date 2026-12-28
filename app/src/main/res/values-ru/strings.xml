@@ -125,6 +125,9 @@
     <string name="viewfinder_section">ВИДОИСКАТЕЛЬ</string>
     <string name="grid_lines_label">Линии сетки</string>
     <string name="grid_lines_subtitle">Сетка третей при кадрировании</string>
+    <string name="grid_mode_thirds">3×3</string>
+    <string name="grid_mode_four_by_four">4×4</string>
+    <string name="grid_mode_golden_ratio">Золотое сечение</string>
     <string name="shutter_sound_label">Звук затвора</string>
     <string name="shutter_sound_subtitle">Щелчок при съёмке</string>
     <string name="backdrop_blur_label">Размытие фона</string>

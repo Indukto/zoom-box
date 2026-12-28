@@ -54,6 +54,18 @@ enum class OutputResolution(val inSampleSize: Int) {
     }
 }
 
+/** Framing-grid overlay drawn over the viewfinder. */
+enum class GridMode {
+    THIRDS,
+    FOUR_BY_FOUR,
+    GOLDEN_RATIO;
+
+    companion object {
+        fun fromKey(key: String?): GridMode =
+            key?.let { name -> runCatching { valueOf(name) }.getOrNull() } ?: THIRDS
+    }
+}
+
 class UserPreferencesRepository(
     context: Context,
     // Injectable so a JVM test can own a private store. The production path
@@ -104,7 +116,8 @@ class UserPreferencesRepository(
         private val ASPECT_RATIO = stringPreferencesKey("aspect_ratio")
         private val ACTIVE_LOOK = stringPreferencesKey("active_preset")
         private val FLASH_MODE = intPreferencesKey("flash_mode")
-        private val SHOW_GRID_LINES = booleanPreferencesKey("show_grid_lines")
+        private val GRID_MODE = stringPreferencesKey("grid_mode")
+        private val GRID_LINES_VISIBLE = booleanPreferencesKey("grid_lines_visible")
         private val SHUTTER_SOUND = booleanPreferencesKey("shutter_sound")
         private val GALLERY_FRAME = booleanPreferencesKey("gallery_frame")
         private val SELF_TIMER_MODE = intPreferencesKey("self_timer_mode")
@@ -136,7 +149,8 @@ class UserPreferencesRepository(
         /** Active look id — see [ACTIVE_LOOK]. */
         val activeLookId: String = DEFAULT_LOOK_ID,
         val flashMode: Int = 0,
-        val showGridLines: Boolean = false,
+        val gridMode: GridMode = GridMode.THIRDS,
+        val gridLinesVisible: Boolean = true,
         /** Plays the system camera click on the shutter. On by default. */
         val shutterSoundEnabled: Boolean = true,
         val showGalleryFrame: Boolean = false,
@@ -160,7 +174,8 @@ class UserPreferencesRepository(
             } ?: AspectRatio.DEFAULT,
             activeLookId = resolveLookId(prefs[ACTIVE_LOOK]),
             flashMode = prefs[FLASH_MODE] ?: 0,
-            showGridLines = prefs[SHOW_GRID_LINES] ?: false,
+            gridMode = GridMode.fromKey(prefs[GRID_MODE]),
+            gridLinesVisible = prefs[GRID_LINES_VISIBLE] ?: true,
             shutterSoundEnabled = prefs[SHUTTER_SOUND] ?: true,
             showGalleryFrame = prefs[GALLERY_FRAME] ?: false,
             selfTimerMode = prefs[SELF_TIMER_MODE] ?: 0,
@@ -202,8 +217,12 @@ class UserPreferencesRepository(
         dataStore.edit { it[FLASH_MODE] = mode }
     }
 
-    suspend fun saveShowGridLines(enabled: Boolean) {
-        dataStore.edit { it[SHOW_GRID_LINES] = enabled }
+    suspend fun saveGridMode(mode: GridMode) {
+        dataStore.edit { it[GRID_MODE] = mode.name }
+    }
+
+    suspend fun saveGridLinesVisible(visible: Boolean) {
+        dataStore.edit { it[GRID_LINES_VISIBLE] = visible }
     }
 
     suspend fun saveShutterSound(enabled: Boolean) {

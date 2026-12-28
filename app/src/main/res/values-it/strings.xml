@@ -125,6 +125,9 @@
     <string name="viewfinder_section">MIRINO</string>
     <string name="grid_lines_label">Linee griglia</string>
     <string name="grid_lines_subtitle">Griglia dei terzi durante l’inquadratura</string>
+    <string name="grid_mode_thirds">3×3</string>
+    <string name="grid_mode_four_by_four">4×4</string>
+    <string name="grid_mode_golden_ratio">Sezione aurea</string>
     <string name="shutter_sound_label">Suono dell\'otturatore</string>
     <string name="shutter_sound_subtitle">Clic allo scatto della foto</string>
     <string name="backdrop_blur_label">Sfocatura dello sfondo</string>

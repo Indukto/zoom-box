@@ -132,6 +132,9 @@
     <string name="viewfinder_section">SUCHER</string>
     <string name="grid_lines_label">Rasterlinien</string>
     <string name="grid_lines_subtitle">Drittel-Raster-Overlay beim Bildaufbau</string>
+    <string name="grid_mode_thirds">3×3</string>
+    <string name="grid_mode_four_by_four">4×4</string>
+    <string name="grid_mode_golden_ratio">Gold. Schnitt</string>
     <string name="shutter_sound_label">Auslöser-Ton</string>
     <string name="shutter_sound_subtitle">Klick beim Auslösen einer Aufnahme</string>
     <string name="backdrop_blur_label">Hintergrundunschärfe</string>

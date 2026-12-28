@@ -125,6 +125,9 @@
     <string name="viewfinder_section">ZOEKER</string>
     <string name="grid_lines_label">Rasterlijnen</string>
     <string name="grid_lines_subtitle">Derden-overlay tijdens het kaderen</string>
+    <string name="grid_mode_thirds">3×3</string>
+    <string name="grid_mode_four_by_four">4×4</string>
+    <string name="grid_mode_golden_ratio">Gulden snede</string>
     <string name="shutter_sound_label">Sluitergeluid</string>
     <string name="shutter_sound_subtitle">Klik bij het maken van een foto</string>
     <string name="backdrop_blur_label">Achtergrondvervaging</string>

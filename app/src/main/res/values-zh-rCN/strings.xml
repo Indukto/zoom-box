@@ -125,6 +125,9 @@
     <string name="viewfinder_section">取景器</string>
     <string name="grid_lines_label">网格线</string>
     <string name="grid_lines_subtitle">构图时显示三分法叠加</string>
+    <string name="grid_mode_thirds">3×3</string>
+    <string name="grid_mode_four_by_four">4×4</string>
+    <string name="grid_mode_golden_ratio">黄金比例</string>
     <string name="shutter_sound_label">快门声音</string>
     <string name="shutter_sound_subtitle">拍照时播放咔嚓声</string>
     <string name="backdrop_blur_label">背景虚化</string>

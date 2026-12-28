@@ -50,7 +50,7 @@ class ExampleRobolectricTest {
   @Test
   fun test_viewmodel_initial_states() {
     val viewModel = CameraViewModel(ApplicationProvider.getApplicationContext())
-    assertFalse(viewModel.showGridLines.value)
+    assertEquals(GridMode.THIRDS, viewModel.gridMode.value)
     assertFalse(viewModel.showGalleryFrame.value)
     assertEquals(AspectRatio.RATIO_4_3, viewModel.aspectRatio.value)
   }
@@ -85,13 +85,14 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun test_viewmodel_toggle_grid_lines() {
+  fun test_viewmodel_cycle_grid_mode() {
     val viewModel = CameraViewModel(ApplicationProvider.getApplicationContext())
-    assertFalse(viewModel.showGridLines.value)
+    assertEquals(GridMode.THIRDS, viewModel.gridMode.value)
+    assertTrue(viewModel.gridLinesVisible.value)
     viewModel.toggleGridLines()
-    assertTrue(viewModel.showGridLines.value)
+    assertFalse(viewModel.gridLinesVisible.value)
     viewModel.toggleGridLines()
-    assertFalse(viewModel.showGridLines.value)
+    assertTrue(viewModel.gridLinesVisible.value)
   }
 
   @Test

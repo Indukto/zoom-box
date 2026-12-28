@@ -25,8 +25,8 @@ import eu.indukto.zoombox.R
  * Settings row cannot name the same style two ways.
  */
 enum class UiStyle(
-    @StringRes val labelRes: Int,
-    @StringRes val helperRes: Int
+    @param:StringRes val labelRes: Int,
+    @param:StringRes val helperRes: Int
 ) {
     GLASS(R.string.ui_style_glass, R.string.ui_style_helper_glass),
     MATERIAL(R.string.ui_style_material, R.string.ui_style_helper_material);

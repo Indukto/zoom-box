@@ -125,6 +125,9 @@
     <string name="viewfinder_section">뷰파인더</string>
     <string name="grid_lines_label">그리드 선</string>
     <string name="grid_lines_subtitle">구도용 삼분할 오버레이</string>
+    <string name="grid_mode_thirds">3×3</string>
+    <string name="grid_mode_four_by_four">4×4</string>
+    <string name="grid_mode_golden_ratio">황금비</string>
     <string name="shutter_sound_label">셔터 소리</string>
     <string name="shutter_sound_subtitle">사진 촬영 시 클릭음 재생</string>
     <string name="backdrop_blur_label">배경 블러</string>

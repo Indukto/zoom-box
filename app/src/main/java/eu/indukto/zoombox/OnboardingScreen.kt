@@ -64,11 +64,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.indukto.zoombox.ui.theme.Inter
 import eu.indukto.zoombox.ui.theme.UiStyle
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 // =====================================================================================
 // First-run setup — same light frosted-minimal palette as SettingsScreen
@@ -177,7 +179,7 @@ private fun OnboardingContent(
     var revealed by remember { mutableStateOf(inspection) }
     LaunchedEffect(Unit) {
         if (!inspection) {
-            delay(90)
+            delay(90.milliseconds)
             revealed = true
         }
     }
@@ -501,7 +503,7 @@ private fun OnboardingDivider() {
 }
 
 /**
- * Icon badge shared by permission and info rows: a soft grey circle behind a
+ * Icon badge shared by permission and info rows: a soft gray circle behind a
  * single ink glyph, the same weight as the Settings page's leading icons.
  */
 @Composable
@@ -605,7 +607,7 @@ private fun OnboardingPermissionRow(
 
 /**
  * Frosted pill segmented control mirroring the Settings page's control: one
- * sliding white pill inside the grey track, no checkmarks.
+ * sliding white pill inside the gray track, no checkmarks.
  */
 @Composable
 private fun <T> OnboardingSegmentedPill(
@@ -642,7 +644,7 @@ private fun <T> OnboardingSegmentedPill(
                 )
                 Box(
                     modifier = Modifier
-                        .offset(x = indicatorOffset)
+                        .offset { IntOffset(x = indicatorOffset.roundToPx(), y = 0) }
                         .width(itemWidth)
                         .fillMaxHeight()
                         .shadow(

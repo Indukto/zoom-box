@@ -133,6 +133,9 @@
     <string name="viewfinder_section">VIEWFINDER</string>
     <string name="grid_lines_label">Grid lines</string>
     <string name="grid_lines_subtitle">Rule-of-thirds overlay while framing</string>
+    <string name="grid_mode_thirds">3×3</string>
+    <string name="grid_mode_four_by_four">4×4</string>
+    <string name="grid_mode_golden_ratio">Golden ratio</string>
     <string name="shutter_sound_label">Shutter sound</string>
     <string name="shutter_sound_subtitle">Click when a photo is taken</string>
     <string name="backdrop_blur_label">Backdrop blur</string>

@@ -125,6 +125,9 @@
     <string name="viewfinder_section">VİZÖR</string>
     <string name="grid_lines_label">Izgara çizgileri</string>
     <string name="grid_lines_subtitle">Kadrajlarken üçte bir çizgileri</string>
+    <string name="grid_mode_thirds">3×3</string>
+    <string name="grid_mode_four_by_four">4×4</string>
+    <string name="grid_mode_golden_ratio">Altın oran</string>
     <string name="shutter_sound_label">Deklanşör sesi</string>
     <string name="shutter_sound_subtitle">Fotoğraf çekildiğinde tıklama sesi</string>
     <string name="backdrop_blur_label">Arka plan bulanıklığı</string>

@@ -57,7 +57,7 @@ fun collectBugReportSnapshot(context: Context, viewModel: CameraViewModel): BugR
         "raw=${viewModel.rawModeEnabled.value} " +
             "(supported on this lens: ${viewModel.rawAvailableForCurrentLens.value})",
         "flash=${viewModel.flashMode.value}, timer=${viewModel.selfTimerMode.value}s",
-        "grid=${viewModel.showGridLines.value}, frame=${viewModel.showGalleryFrame.value}, " +
+        "grid=${viewModel.gridMode.value}, frame=${viewModel.showGalleryFrame.value}, " +
             "doubleExposure=${viewModel.doubleExposureActive.value}",
         "extension=${viewModel.activeExtension.value} " +
             "(available: ${viewModel.availableExtensions.value}, probed: ${viewModel.extensionsProbeDone.value})"

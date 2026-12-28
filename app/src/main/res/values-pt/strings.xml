@@ -125,6 +125,9 @@
     <string name="viewfinder_section">VISOR</string>
     <string name="grid_lines_label">Linhas de grade</string>
     <string name="grid_lines_subtitle">Grade de terços ao enquadrar</string>
+    <string name="grid_mode_thirds">3×3</string>
+    <string name="grid_mode_four_by_four">4×4</string>
+    <string name="grid_mode_golden_ratio">Proporção áurea</string>
     <string name="shutter_sound_label">Som do obturador</string>
     <string name="shutter_sound_subtitle">Clique ao tirar uma foto</string>
     <string name="backdrop_blur_label">Desfoque de fundo</string>

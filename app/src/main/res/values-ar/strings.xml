@@ -125,6 +125,9 @@
     <string name="viewfinder_section">محدد المنظر</string>
     <string name="grid_lines_label">خطوط الشبكة</string>
     <string name="grid_lines_subtitle">شبكة الأثلاث أثناء التأطير</string>
+    <string name="grid_mode_thirds">3×3</string>
+    <string name="grid_mode_four_by_four">4×4</string>
+    <string name="grid_mode_golden_ratio">النسبة الذهبية</string>
     <string name="shutter_sound_label">صوت الغالق</string>
     <string name="shutter_sound_subtitle">نقرة عند التقاط صورة</string>
     <string name="backdrop_blur_label">ضباب الخلفية</string>

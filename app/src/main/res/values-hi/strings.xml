@@ -125,6 +125,9 @@
     <string name="viewfinder_section">व्यूफाइंडर</string>
     <string name="grid_lines_label">ग्रिड लाइनें</string>
     <string name="grid_lines_subtitle">फ्रेमिंग के समय थर्ड-रूल ओवरले</string>
+    <string name="grid_mode_thirds">3×3</string>
+    <string name="grid_mode_four_by_four">4×4</string>
+    <string name="grid_mode_golden_ratio">स्वर्ण अनुपात</string>
     <string name="shutter_sound_label">शटर ध्वनि</string>
     <string name="shutter_sound_subtitle">फ़ोटो लेते समय क्लिक</string>
     <string name="backdrop_blur_label">बैकग्राउंड ब्लर</string>
