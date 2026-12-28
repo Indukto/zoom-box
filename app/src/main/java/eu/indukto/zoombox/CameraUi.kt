@@ -72,7 +72,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -1646,10 +1650,17 @@ private fun CameraUiContent(
             // from, and the viewfinder is live the instant the overlay
             // closes.
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                // Status-bar and cutout floor: the window is edge-to-edge, so
+                // the viewfinder must stay below both (16:9 otherwise reaches
+                // into the punch-hole/status area at MIN_TOP).
+                val topSafeInset = maxOf(
+                    WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
+                    WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
+                )
                 // Viewfinder-bottom fraction, mirrored from the same
                 // ViewfinderLayout the camera screen places the box with, so
                 // the tutorial's arrow base tracks the live viewfinder.
-                val vf = ViewfinderLayout.box(maxWidth, maxHeight, aspectRatio)
+                val vf = ViewfinderLayout.box(maxWidth, maxHeight, aspectRatio, topSafeInset)
                 val viewfinderBottomFraction = vf.bottom.value / maxHeight.value
 
                 CameraActiveScreen(
@@ -2169,7 +2180,14 @@ fun CameraActiveScreen(
         // ratio too tall for the band at full width and it letterboxes there.
         // The zoom-box clamp + Canvas overlay keep working unchanged because
         // they size themselves from vfWidth / aspectRatio.
-        val vf = ViewfinderLayout.box(totalWidth, totalHeight, aspectRatio)
+        // Status-bar and cutout floor: the window is edge-to-edge, so the
+        // viewfinder must stay below both (16:9 otherwise reaches into the
+        // punch-hole/status area at MIN_TOP).
+        val topSafeInset = maxOf(
+            WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
+            WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
+        )
+        val vf = ViewfinderLayout.box(totalWidth, totalHeight, aspectRatio, topSafeInset)
         val vfX = vf.left
         val vfTop = vf.top
         val vfWidth = vf.width

@@ -61,11 +61,23 @@ internal object ViewfinderLayout {
     /** Degenerate-screen floor so the bands can't invert on absurd sizes. */
     private val MIN_BAND = 120.dp
 
-    fun box(screenWidth: Dp, screenHeight: Dp, aspectRatio: AspectRatio): ViewfinderBox {
-        val topInset = screenHeight * TOP_FRACTION
+    /**
+     * @param topSafeInset status-bar / display-cutout height reported by the
+     * window. The app is edge-to-edge, so the hard band's floor must sit below
+     * it or the 16:9 letterbox box runs under the status bar and punch-hole
+     * camera. [MIN_TOP] remains the floor for windows that report no inset.
+     */
+    fun box(
+        screenWidth: Dp,
+        screenHeight: Dp,
+        aspectRatio: AspectRatio,
+        topSafeInset: Dp = 0.dp
+    ): ViewfinderBox {
+        val minTop = maxOf(MIN_TOP, topSafeInset)
+        val topInset = maxOf(screenHeight * TOP_FRACTION, minTop)
         val deckLine = screenHeight - screenHeight * BOTTOM_RESERVE_FRACTION
         val band = (deckLine - topInset).coerceAtLeast(MIN_BAND)
-        val hardBand = (deckLine - MIN_TOP).coerceAtLeast(MIN_BAND)
+        val hardBand = (deckLine - minTop).coerceAtLeast(MIN_BAND)
 
         var width = screenWidth * WIDTH_FRACTION
         var height = width * aspectRatio.heightToWidth
@@ -84,7 +96,7 @@ internal object ViewfinderLayout {
         val centered = topInset + (band - height) / 2f
         val anchored = deckLine - height
         val top = (if (height <= band) centered else anchored)
-            .coerceIn(MIN_TOP, (deckLine - height).coerceAtLeast(MIN_TOP))
+            .coerceIn(minTop, (deckLine - height).coerceAtLeast(minTop))
         return ViewfinderBox(
             left = (screenWidth - width) / 2f,
             top = top,
